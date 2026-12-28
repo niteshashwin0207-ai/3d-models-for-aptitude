@@ -65,6 +65,8 @@ export interface MixtureContainersController {
   root: THREE.Group;
   setMilkTiltDeg: (deg: number) => void;
   setWaterTiltDeg: (deg: number) => void;
+  setMilkAmountMl: (ml: number) => void;
+  setWaterAmountMl: (ml: number) => void;
   reset: () => void;
   update: (dt: number, elapsed: number) => MixtureTelemetry;
   getTelemetry: () => MixtureTelemetry;
@@ -1096,6 +1098,12 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
     },
     setWaterTiltDeg: (deg) => {
       waterTiltTargetDeg = THREE.MathUtils.clamp(deg, 0, 66);
+    },
+    setMilkAmountMl: (ml) => {
+      milkSourceMl = THREE.MathUtils.clamp(ml, 0, 600);
+    },
+    setWaterAmountMl: (ml) => {
+      waterSourceMl = THREE.MathUtils.clamp(ml, 0, 600);
     },
     reset: () => {
       milkTiltTargetDeg = 0;

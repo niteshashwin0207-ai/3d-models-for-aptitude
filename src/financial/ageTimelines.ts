@@ -53,6 +53,7 @@ export function buildAgeTimelinesModule(
     ...(DEFAULT_CHARACTERS.find((c) => c.id === 'father') ?? DEFAULT_CHARACTERS[0]),
     id: 'age-father',
     scale: 1.06,
+    hasMustache: false, // Controlled smoothly below so Father can reverse-age or silver!
     handProp: 'none' as const,
   };
   const sonCfg = {
@@ -99,7 +100,61 @@ export function buildAgeTimelinesModule(
   sonMustache.visible = false;
   sonRig.joints.head.add(sonMustache);
 
-  // Subtle glowing golden floor ring pulsing beneath Son whenever he grows/ages
+  // Controllable Father mustache (exact characterEngine.ts lip coord & capsule shape)
+  // Fades out smoothly below age 27 (young adult) & turns silver above age 55 (senior!)
+  const fatherBaseHairColor = new THREE.Color(fatherCfg.hairColor || '#2C2019');
+  const silverHairColor = new THREE.Color('#cbd5e1');
+  const fatherMustacheMat = new THREE.MeshStandardMaterial({
+    color: fatherBaseHairColor.clone(),
+    roughness: 0.68,
+    metalness: 0.03,
+    transparent: true,
+    opacity: 1,
+  });
+  const fatherMustache = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const lobe = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.036, 0.068, 6, 10),
+      fatherMustacheMat,
+    );
+    lobe.rotation.z = s * 1.18;
+    lobe.position.set(s * 0.056, 0, 0);
+    fatherMustache.add(lobe);
+  }
+  fatherMustache.position.set(0, -0.078, 0.315);
+  fatherRig.joints.head.add(fatherMustache);
+
+  // Clone Father's hair/brow materials matching hairColor so we can silver them smoothly without mutating shared mats
+  const fatherHairMats: THREE.MeshStandardMaterial[] = [];
+  const baseHexLower = (fatherCfg.hairColor || '#2C2019').toLowerCase();
+  fatherRig.joints.head.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+      if (obj.material === fatherMustacheMat) return;
+      const colHex = `#${obj.material.color.getHexString()}`.toLowerCase();
+      if (colHex === baseHexLower) {
+        const cloned = obj.material.clone();
+        obj.material = cloned;
+        fatherHairMats.push(cloned);
+      }
+    }
+  });
+
+  // Subtle glowing pink floor ring pulsing beneath Father whenever his age changes
+  const fatherGrowthRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.32, 0.42, 32),
+    new THREE.MeshBasicMaterial({
+      color: '#f472b6',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  fatherGrowthRing.rotation.x = -Math.PI / 2;
+  fatherGrowthRing.position.set(-2.55, 0.27, 0.15);
+  root.add(fatherGrowthRing);
+
+  // Subtle glowing blue floor ring pulsing beneath Son whenever he grows/ages
   const sonGrowthRing = new THREE.Mesh(
     new THREE.RingGeometry(0.32, 0.42, 32),
     new THREE.MeshBasicMaterial({
@@ -115,7 +170,9 @@ export function buildAgeTimelinesModule(
   root.add(sonGrowthRing);
 
   let sonDisplayScale = 0.78;
+  let fatherDisplayScale = 1.06;
   let sonGrowthPulse = 0;
+  let fatherGrowthPulse = 0;
 
   // Sleek circular disc pedestal beneath Father & Son (matches reference picture)
   const pairDisc = new THREE.Mesh(
@@ -134,6 +191,7 @@ export function buildAgeTimelinesModule(
   // Stand Father & Son cleanly on top of the circular disc
   fatherRig.root.position.y = 0.26;
   sonRig.root.position.y = 0.26;
+  fatherGrowthRing.position.y = 0.27;
   sonGrowthRing.position.y = 0.27;
 
   // === Timeline Board Backframe (Rounded Glowing Segmented Bars!) ===
@@ -370,7 +428,15 @@ export function buildAgeTimelinesModule(
   };
 
   let lastRenderedKey = '';
+  let lastFatherAgeSeen = fatherBase;
   let lastSonAgeSeen = sonBase;
+  let fatherPostureLean = 0.02;
+
+  const getFatherStage = (age: number) => {
+    if (age < 30) return 'Young';
+    if (age < 56) return 'Adult';
+    return 'Senior';
+  };
 
   const getSonStage = (age: number) => {
     if (age < 13) return 'Child';
@@ -437,6 +503,48 @@ export function buildAgeTimelinesModule(
     sonMustache.visible = mAlpha > 0.02;
     sonMustacheMat.opacity = mAlpha;
 
+    // === Realistic Father Young -> Adult -> Senior Aging / Reverse-Aging Animation ===
+    // Young (20-30): lighter build, no/faint mustache, rich dark hair, upright posture
+    // Adult (30-55): confident peak broad-shouldered build, full mustache, dark hair
+    // Senior (56-85): distinguished silver hair/mustache, gentle mature stoop, slightly softer frame
+    const fYouth = THREE.MathUtils.clamp((fAgeFloat - 20) / 14, 0, 1); // 0 at 20, 1 at 34+
+    const fSenior = THREE.MathUtils.clamp((fAgeFloat - 52) / 26, 0, 1); // 0 at 52, 1 at 78+
+    const fTargetScale = THREE.MathUtils.lerp(0.97, 1.06, fYouth) - fSenior * 0.045;
+    fatherDisplayScale += (fTargetScale - fatherDisplayScale) * Math.min(1, dt * 6.5);
+    fatherRig.root.scale.setScalar(fatherDisplayScale);
+
+    fatherRig.joints.head.scale.setScalar(THREE.MathUtils.lerp(0.96, 1.0, fYouth));
+    fatherRig.joints.spine.scale.set(
+      THREE.MathUtils.lerp(0.94, 1.04, fYouth) - fSenior * 0.04,
+      THREE.MathUtils.lerp(0.98, 1.02, fYouth) - fSenior * 0.03,
+      THREE.MathUtils.lerp(0.95, 1.03, fYouth) + fSenior * 0.03,
+    );
+    fatherPostureLean = 0.015 + fSenior * 0.075;
+
+    // Smooth mustache fade-in (young -> adult) & hair/mustache silvering (adult -> senior)
+    const fmAlpha = THREE.MathUtils.clamp((fAgeFloat - 22) / 7, 0, 1);
+    fatherMustache.visible = fmAlpha > 0.02;
+    fatherMustacheMat.opacity = fmAlpha;
+    fatherMustacheMat.color.copy(fatherBaseHairColor).lerp(silverHairColor, fSenior * 0.92);
+    for (const hm of fatherHairMats) {
+      hm.color.copy(fatherBaseHairColor).lerp(silverHairColor, fSenior * 0.92);
+    }
+
+    // Pulse pink floor ring when Father ages up/down
+    if (fAge !== lastFatherAgeSeen) {
+      lastFatherAgeSeen = fAge;
+      fatherGrowthPulse = 1.0;
+    }
+    if (fatherGrowthPulse > 0.01) {
+      fatherGrowthPulse = Math.max(0, fatherGrowthPulse - dt * 1.4);
+      const rs = 0.85 + (1 - fatherGrowthPulse) * 0.9;
+      fatherGrowthRing.position.x = fatherRig.root.position.x;
+      fatherGrowthRing.scale.set(rs, rs, 1);
+      (fatherGrowthRing.material as THREE.MeshBasicMaterial).opacity = fatherGrowthPulse * 0.72;
+    } else {
+      (fatherGrowthRing.material as THREE.MeshBasicMaterial).opacity = 0;
+    }
+
     // Pulse growth ring when Son ages up/down
     if (sAge !== lastSonAgeSeen) {
       lastSonAgeSeen = sAge;
@@ -458,6 +566,12 @@ export function buildAgeTimelinesModule(
       lastRenderedKey = key;
       fatherAgeBadge.update(`${fAge} yrs`);
       sonAgeBadge.update(`${sAge} yrs`);
+      fatherTitle.update(`Father (${getFatherStage(fAge)})`, {
+        bg: 'rgba(131, 24, 67, 0.94)',
+        border: '#fb7185',
+        textColor: '#fff1f2',
+        fontSize: 28,
+      });
       sonTitle.update(`Son (${getSonStage(sAge)})`, {
         bg: 'rgba(30, 58, 138, 0.94)',
         border: '#60a5fa',
@@ -548,9 +662,9 @@ export function buildAgeTimelinesModule(
       displayYears += (targetYears - displayYears) * Math.min(1, dt * 8);
       emitAndUpdateBars(displayYears, dt);
 
-      // Gentle alive breathing & head nods
+      // Gentle alive breathing & head nods (Father reflects senior posture lean smoothly!)
       const breath = Math.sin(elapsed * 2.0);
-      fatherRig.joints.spine.rotation.x = 0.02 + breath * 0.015;
+      fatherRig.joints.spine.rotation.x = fatherPostureLean + breath * 0.015;
       fatherRig.joints.head.rotation.y = Math.sin(elapsed * 0.7) * 0.08;
       sonRig.joints.spine.rotation.x = 0.02 + Math.sin(elapsed * 2.4) * 0.018;
       sonRig.joints.head.rotation.y = Math.sin(elapsed * 0.9 + 1) * 0.12;

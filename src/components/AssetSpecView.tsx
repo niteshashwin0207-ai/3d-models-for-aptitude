@@ -138,6 +138,16 @@ export function AssetSpecView({ sidebarClosed = false }: { sidebarClosed?: boole
     sceneRef.current?.setWaterTilt(deg);
   };
 
+  const handleMilkAmount = (ml: number) => {
+    setMixTel((prev) => ({ ...prev, milkSourceMl: Math.round(ml) }));
+    sceneRef.current?.setMilkAmountMl(ml);
+  };
+
+  const handleWaterAmount = (ml: number) => {
+    setMixTel((prev) => ({ ...prev, waterSourceMl: Math.round(ml) }));
+    sceneRef.current?.setWaterAmountMl(ml);
+  };
+
   const handleResetMixture = () => {
     setMilkTilt(0);
     setWaterTilt(0);
@@ -244,31 +254,6 @@ export function AssetSpecView({ sidebarClosed = false }: { sidebarClosed?: boole
           </div>
         </div>
 
-        {/* Top-Right Compact Utility Buttons */}
-        <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowRefSheet((v) => !v)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium text-slate-200 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            style={{ backgroundColor: 'rgba(11, 18, 32, 0.92)' }}
-          >
-            <Image className="w-3.5 h-3.5 text-amber-400" />
-            Ref Sheet
-          </button>
-
-          {!paletteOpen && (
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700/80 text-xs font-medium text-slate-200 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              style={{ backgroundColor: 'rgba(11, 18, 32, 0.92)' }}
-            >
-              <PanelRightOpen className="w-3.5 h-3.5" />
-              Palette
-            </button>
-          )}
-        </div>
-
         {/* Spec Sheet Reference Modal */}
         {showRefSheet && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-6">
@@ -324,67 +309,101 @@ export function AssetSpecView({ sidebarClosed = false }: { sidebarClosed?: boole
               {/* Asset-Specific Live Controls */}
               {asset === 'mixture' && (
                 <>
-                  {/* Milk Beaker Tilt */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleMilkTilt(milkTilt > 20 ? 0 : 44)}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                        milkTilt > 20
-                          ? 'bg-amber-100 text-slate-950'
-                          : 'bg-slate-800 text-amber-100 hover:bg-slate-700'
-                      }`}
-                    >
-                      {milkTilt > 20 ? 'Stop Milk' : 'Pour Milk'}
-                    </button>
-                    <label className="flex items-center gap-1.5 text-[11px] text-slate-300 whitespace-nowrap">
+                  {/* Milk Beaker Tilt + Amount */}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleMilkTilt(milkTilt > 20 ? 0 : 44)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          milkTilt > 20
+                            ? 'bg-amber-100 text-slate-950'
+                            : 'bg-slate-800 text-amber-100 hover:bg-slate-700'
+                        }`}
+                      >
+                        {milkTilt > 20 ? 'Stop Milk' : 'Pour Milk'}
+                      </button>
+                      <label className="flex items-center gap-1.5 text-[11px] text-slate-300 whitespace-nowrap">
+                        <input
+                          type="range"
+                          min={0}
+                          max={64}
+                          step={1}
+                          value={milkTilt}
+                          onChange={(e) => handleMilkTilt(parseFloat(e.target.value))}
+                          className="w-16 accent-amber-200 cursor-pointer"
+                        />
+                        <span className="font-mono text-[10px] w-7 text-right text-amber-100">
+                          {mixTel.milkTiltDeg}°
+                        </span>
+                      </label>
+                    </div>
+                    <label className="flex items-center gap-1.5 text-[10px] text-slate-400 whitespace-nowrap">
+                      <span className="w-10 text-amber-100/80">Level</span>
                       <input
                         type="range"
                         min={0}
-                        max={64}
-                        step={1}
-                        value={milkTilt}
-                        onChange={(e) => handleMilkTilt(parseFloat(e.target.value))}
-                        className="w-20 accent-amber-200 cursor-pointer"
+                        max={600}
+                        step={10}
+                        value={mixTel.milkSourceMl}
+                        onChange={(e) => handleMilkAmount(parseFloat(e.target.value))}
+                        className="w-24 accent-amber-100 cursor-pointer"
                       />
-                      <span className="font-mono text-[10px] w-8 text-right text-amber-100">
-                        {mixTel.milkTiltDeg}°
+                      <span className="font-mono text-[10px] w-11 text-right text-amber-100">
+                        {mixTel.milkSourceMl}ml
                       </span>
                     </label>
                   </div>
 
-                  <div className="h-5 w-px bg-slate-700/80" />
+                  <div className="h-8 w-px bg-slate-700/80" />
 
-                  {/* Water Beaker Tilt */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleWaterTilt(waterTilt > 20 ? 0 : 42)}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                        waterTilt > 20
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'bg-slate-800 text-sky-300 hover:bg-slate-700'
-                      }`}
-                    >
-                      {waterTilt > 20 ? 'Stop Water' : 'Pour Water'}
-                    </button>
-                    <label className="flex items-center gap-1.5 text-[11px] text-slate-300 whitespace-nowrap">
+                  {/* Water Beaker Tilt + Amount */}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleWaterTilt(waterTilt > 20 ? 0 : 42)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          waterTilt > 20
+                            ? 'bg-sky-500 text-slate-950'
+                            : 'bg-slate-800 text-sky-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        {waterTilt > 20 ? 'Stop Water' : 'Pour Water'}
+                      </button>
+                      <label className="flex items-center gap-1.5 text-[11px] text-slate-300 whitespace-nowrap">
+                        <input
+                          type="range"
+                          min={0}
+                          max={64}
+                          step={1}
+                          value={waterTilt}
+                          onChange={(e) => handleWaterTilt(parseFloat(e.target.value))}
+                          className="w-16 accent-sky-400 cursor-pointer"
+                        />
+                        <span className="font-mono text-[10px] w-7 text-right text-sky-300">
+                          {mixTel.waterTiltDeg}°
+                        </span>
+                      </label>
+                    </div>
+                    <label className="flex items-center gap-1.5 text-[10px] text-slate-400 whitespace-nowrap">
+                      <span className="w-10 text-sky-300/80">Level</span>
                       <input
                         type="range"
                         min={0}
-                        max={64}
-                        step={1}
-                        value={waterTilt}
-                        onChange={(e) => handleWaterTilt(parseFloat(e.target.value))}
-                        className="w-20 accent-sky-400 cursor-pointer"
+                        max={600}
+                        step={10}
+                        value={mixTel.waterSourceMl}
+                        onChange={(e) => handleWaterAmount(parseFloat(e.target.value))}
+                        className="w-24 accent-sky-400 cursor-pointer"
                       />
-                      <span className="font-mono text-[10px] w-8 text-right text-sky-300">
-                        {mixTel.waterTiltDeg}°
+                      <span className="font-mono text-[10px] w-11 text-right text-sky-300">
+                        {mixTel.waterSourceMl}ml
                       </span>
                     </label>
                   </div>
 
-                  <div className="h-5 w-px bg-slate-700/80" />
+                  <div className="h-8 w-px bg-slate-700/80" />
 
                   {/* Live Mixture Readout */}
                   <div className="flex items-center gap-2.5 text-[11px] font-mono whitespace-nowrap">
@@ -597,6 +616,40 @@ export function AssetSpecView({ sidebarClosed = false }: { sidebarClosed?: boole
                     {v.label}
                   </button>
                 ))}
+              </div>
+
+              <div className="h-5 w-px bg-slate-700/80" />
+
+              {/* Reference Sheet & Global Palette moved cleanly to bottom dock */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowRefSheet((v) => !v)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    showRefSheet
+                      ? 'bg-amber-500 text-slate-950 font-semibold'
+                      : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white'
+                  }`}
+                >
+                  <Image className={`w-3.5 h-3.5 ${showRefSheet ? 'text-slate-950' : 'text-amber-400'}`} />
+                  Ref Sheet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen((v) => !v)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    paletteOpen
+                      ? 'bg-slate-700 text-white font-semibold'
+                      : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white'
+                  }`}
+                >
+                  {paletteOpen ? (
+                    <PanelRightClose className="w-3.5 h-3.5" />
+                  ) : (
+                    <PanelRightOpen className="w-3.5 h-3.5" />
+                  )}
+                  Palette
+                </button>
               </div>
             </div>
           )}

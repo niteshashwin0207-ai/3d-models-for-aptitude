@@ -3,7 +3,244 @@ import { JarTelemetry } from '../types/assetSpec';
 import { AssetSpecTextures } from './assetSpecTextures';
 
 // =========================================================================
-// ID: AS-01 — BALANCE SCALE (Brass Pillar, Beam, Chains, Pans & Gold Coins)
+// Shared Detailed Milled-Edge Gold Coin Helpers (Reused by Scale & CO-01)
+// =========================================================================
+interface CoinDetailResources {
+  edgeMap: THREE.CanvasTexture;
+  edgeBump: THREE.CanvasTexture;
+  edgeMat: THREE.MeshPhysicalMaterial;
+  faceMat: THREE.MeshPhysicalMaterial;
+  rimMat: THREE.MeshPhysicalMaterial;
+}
+
+function createCoinDetailResources(textures: AssetSpecTextures): CoinDetailResources {
+  // High-resolution crisp vertical milled reeding stripes around the coin edge
+  const w = 1024;
+  const h = 128;
+  const mapC = document.createElement('canvas');
+  mapC.width = w;
+  mapC.height = h;
+  const mctx = mapC.getContext('2d')!;
+
+  const bumpC = document.createElement('canvas');
+  bumpC.width = w;
+  bumpC.height = h;
+  const bctx = bumpC.getContext('2d')!;
+
+  const stripes = 88;
+  const stripeW = w / stripes;
+  for (let i = 0; i < stripes; i++) {
+    const x = i * stripeW;
+    // Alternating bright gleaming gold ridge & deep warm bronze groove
+    const grad = mctx.createLinearGradient(x, 0, x + stripeW, 0);
+    grad.addColorStop(0.0, '#78480a');
+    grad.addColorStop(0.24, '#f5c65b');
+    grad.addColorStop(0.5, '#ffe399');
+    grad.addColorStop(0.76, '#d99a26');
+    grad.addColorStop(1.0, '#78480a');
+    mctx.fillStyle = grad;
+    mctx.fillRect(x, 0, stripeW + 0.5, h);
+
+    const bgrad = bctx.createLinearGradient(x, 0, x + stripeW, 0);
+    bgrad.addColorStop(0.0, '#101010');
+    bgrad.addColorStop(0.28, '#dcdcdc');
+    bgrad.addColorStop(0.5, '#ffffff');
+    bgrad.addColorStop(0.72, '#dcdcdc');
+    bgrad.addColorStop(1.0, '#101010');
+    bctx.fillStyle = bgrad;
+    bctx.fillRect(x, 0, stripeW + 0.5, h);
+  }
+  // Subtle darker top/bottom edge bevel bands so reeding terminates crisply inside rims
+  const rimShadeTop = mctx.createLinearGradient(0, 0, 0, 16);
+  rimShadeTop.addColorStop(0, 'rgba(65,36,4,0.65)');
+  rimShadeTop.addColorStop(1, 'rgba(65,36,4,0)');
+  mctx.fillStyle = rimShadeTop;
+  mctx.fillRect(0, 0, w, 16);
+  const rimShadeBot = mctx.createLinearGradient(0, h - 16, 0, h);
+  rimShadeBot.addColorStop(0, 'rgba(65,36,4,0)');
+  rimShadeBot.addColorStop(1, 'rgba(65,36,4,0.65)');
+  mctx.fillStyle = rimShadeBot;
+  mctx.fillRect(0, h - 16, w, 16);
+
+  const edgeMap = new THREE.CanvasTexture(mapC);
+  edgeMap.colorSpace = THREE.SRGBColorSpace;
+  edgeMap.wrapS = THREE.RepeatWrapping;
+  edgeMap.wrapT = THREE.ClampToEdgeWrapping;
+  edgeMap.anisotropy = 4;
+
+  const edgeBump = new THREE.CanvasTexture(bumpC);
+  edgeBump.wrapS = THREE.RepeatWrapping;
+  edgeBump.wrapT = THREE.ClampToEdgeWrapping;
+  edgeBump.anisotropy = 4;
+
+  const edgeMat = new THREE.MeshPhysicalMaterial({
+    color: '#ffffff',
+    map: edgeMap,
+    bumpMap: edgeBump,
+    bumpScale: 0.085,
+    roughness: 0.24,
+    metalness: 0.92,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.14,
+  });
+
+  const rimMat = new THREE.MeshPhysicalMaterial({
+    color: '#e5a930',
+    roughness: 0.2,
+    metalness: 0.94,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.12,
+  });
+
+  const faceMat = new THREE.MeshPhysicalMaterial({
+    color: '#ffffff',
+    map: textures.coinFace,
+    bumpMap: textures.coinBump,
+    bumpScale: 0.048,
+    roughness: 0.22,
+    metalness: 0.9,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.12,
+  });
+
+  return { edgeMap, edgeBump, edgeMat, faceMat, rimMat };
+}
+
+function makeNumberedCoinFaceMat(num: number): THREE.MeshPhysicalMaterial {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createRadialGradient(108, 92, 16, 128, 128, 130);
+  grad.addColorStop(0, '#ffe38d');
+  grad.addColorStop(0.65, '#e2a327');
+  grad.addColorStop(1, '#9d6210');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Outer recessed circle + dotted bead border
+  ctx.strokeStyle = '#784208';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(128, 128, 108, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(128, 128, 96, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#5c3105';
+  ctx.font = 'bold 124px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(num), 128, 135);
+
+  ctx.fillStyle = '#fff0b3';
+  ctx.font = 'bold 124px Georgia, serif';
+  ctx.fillText(String(num), 125, 131);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshPhysicalMaterial({
+    map: tex,
+    roughness: 0.24,
+    metalness: 0.88,
+    clearcoat: 0.55,
+  });
+}
+
+function createDetailedGoldCoin(
+  res: CoinDetailResources,
+  radius: number,
+  thickness: number,
+  opts?: { heroDetail?: boolean; customFaceMat?: THREE.Material; upright?: boolean },
+): THREE.Group {
+  const g = new THREE.Group();
+  const face = opts?.customFaceMat ?? res.faceMat;
+  const segs = opts?.heroDetail ? 72 : 36;
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, thickness, segs),
+    [res.edgeMat, face, face],
+  );
+  body.castShadow = true;
+  body.receiveShadow = true;
+  if (opts?.upright) body.rotation.x = Math.PI / 2;
+  g.add(body);
+
+  // Double raised chamfered rim collars on top & bottom faces
+  const rimT = Math.max(0.008, thickness * 0.16);
+  const rimR = radius * 0.965;
+  for (const s of [-1, 1]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, rimT, 10, segs), res.rimMat);
+    if (opts?.upright) {
+      rim.position.z = s * (thickness * 0.49);
+    } else {
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = s * (thickness * 0.49);
+    }
+    g.add(rim);
+
+    if (opts?.heroDetail) {
+      const innerBeadRing = new THREE.Mesh(
+        new THREE.TorusGeometry(radius * 0.81, rimT * 0.42, 8, 64),
+        res.rimMat,
+      );
+      if (opts?.upright) {
+        innerBeadRing.position.z = s * (thickness * 0.505);
+      } else {
+        innerBeadRing.rotation.x = Math.PI / 2;
+        innerBeadRing.position.y = s * (thickness * 0.505);
+      }
+      g.add(innerBeadRing);
+
+      // Subtle sculpted raised edge notch teeth along circumference for crisp side silhouette!
+      const notchCount = 48;
+      const notchGeo = new THREE.BoxGeometry(radius * 0.036, thickness * 0.92, radius * 0.025);
+      const notches = new THREE.InstancedMesh(notchGeo, res.rimMat, notchCount);
+      const dm = new THREE.Object3D();
+      for (let i = 0; i < notchCount; i++) {
+        const a = (i / notchCount) * Math.PI * 2;
+        if (opts?.upright) {
+          dm.position.set(Math.cos(a) * (radius * 1.002), Math.sin(a) * (radius * 1.002), 0);
+          dm.rotation.set(0, 0, a + Math.PI / 2);
+        } else {
+          dm.position.set(Math.cos(a) * (radius * 1.002), 0, Math.sin(a) * (radius * 1.002));
+          dm.rotation.set(0, -a, 0);
+        }
+        dm.updateMatrix();
+        notches.setMatrixAt(i, dm.matrix);
+      }
+      notches.instanceMatrix.needsUpdate = true;
+      g.add(notches);
+
+      // Fine inner ornamental dot beads on both coin faces
+      const dotCount = 36;
+      const dotGeo = new THREE.SphereGeometry(radius * 0.017, 6, 6);
+      const dots = new THREE.InstancedMesh(dotGeo, res.rimMat, dotCount);
+      for (let i = 0; i < dotCount; i++) {
+        const a = (i / dotCount) * Math.PI * 2;
+        if (opts?.upright) {
+          dots.position.set(0, 0, 0);
+          dm.position.set(Math.cos(a) * radius * 0.87, Math.sin(a) * radius * 0.87, s * (thickness * 0.506));
+          dm.rotation.set(0, 0, 0);
+        } else {
+          dm.position.set(Math.cos(a) * radius * 0.87, s * (thickness * 0.506), Math.sin(a) * radius * 0.87);
+          dm.rotation.set(0, 0, 0);
+        }
+        dm.updateMatrix();
+        dots.setMatrixAt(i, dm.matrix);
+      }
+      dots.instanceMatrix.needsUpdate = true;
+      g.add(dots);
+    }
+  }
+  return g;
+}
+
+// =========================================================================
+// ID: AS-01 — BALANCE SCALE (Ornate Brass, Linked Oval Chains & Milled Coins)
 // =========================================================================
 export interface BalanceScaleController {
   root: THREE.Group;
@@ -11,147 +248,416 @@ export interface BalanceScaleController {
   update: (dt: number, elapsed: number) => void;
 }
 
+/** Builds a realistic chain made of alternating interlocked mini oval torus links */
+function createOvalChain(
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  linkCount: number,
+  mat: THREE.Material,
+): THREE.Group {
+  const g = new THREE.Group();
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = dir.length();
+  const up = new THREE.Vector3(0, 1, 0);
+  const unitDir = dir.clone().normalize();
+  const qAlign = new THREE.Quaternion().setFromUnitVectors(up, unitDir);
+
+  const step = len / linkCount;
+  const linkGeo = new THREE.TorusGeometry(step * 0.44, step * 0.145, 8, 16);
+  const qAlt = new THREE.Quaternion();
+
+  for (let i = 0; i < linkCount; i++) {
+    const f = (i + 0.5) / linkCount;
+    const link = new THREE.Mesh(linkGeo, mat);
+    link.position.lerpVectors(from, to, f);
+    // Elongate ring into crisp mini oval link along chain axis (local Y)
+    link.scale.set(0.68, 1.32, 0.92);
+    // Alternate 90° around the chain axis so each mini oval genuinely interlocks!
+    qAlt.setFromAxisAngle(up, (i % 2) * (Math.PI / 2));
+    link.quaternion.copy(qAlign).multiply(qAlt);
+    link.castShadow = true;
+    g.add(link);
+  }
+  return g;
+}
+
+function makeScaleArcTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 160;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.strokeStyle = '#daa443';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 504, 152);
+  // Crisp tick marks from -3 to +3
+  for (let i = -6; i <= 6; i++) {
+    const x = 256 + i * 34;
+    const major = i % 2 === 0;
+    ctx.strokeStyle = i === 0 ? '#38bdf8' : major ? '#fde68a' : '#94a3b8';
+    ctx.lineWidth = i === 0 ? 5 : major ? 3.5 : 2;
+    ctx.beginPath();
+    ctx.moveTo(x, major ? 18 : 34);
+    ctx.lineTo(x, major ? 96 : 78);
+    ctx.stroke();
+    if (major) {
+      ctx.fillStyle = i === 0 ? '#7dd3fc' : '#fef3c7';
+      ctx.font = 'bold 28px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(i === 0 ? '0' : `${i > 0 ? '+' : ''}${i / 2}`, x, 134);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleController {
   const root = new THREE.Group();
+  const coinRes = createCoinDetailResources(textures);
 
   const brassMat = new THREE.MeshPhysicalMaterial({
-    color: '#daa443',
-    roughness: 0.24,
-    metalness: 0.9,
-    clearcoat: 0.45,
+    color: '#e0ab43',
+    roughness: 0.2,
+    metalness: 0.92,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.12,
   });
-  const coinMat = new THREE.MeshPhysicalMaterial({
-    color: '#d9a02e',
-    roughness: 0.28,
+  const brassDarkMat = new THREE.MeshPhysicalMaterial({
+    color: '#b07b20',
+    roughness: 0.32,
     metalness: 0.88,
+    clearcoat: 0.35,
+  });
+  const chainGoldMat = new THREE.MeshPhysicalMaterial({
+    color: '#f0bf54',
+    roughness: 0.18,
+    metalness: 0.94,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.1,
   });
   const gunmetalMat = new THREE.MeshStandardMaterial({
     color: '#1e293b',
     map: textures.brushedMetal,
-    roughness: 0.45,
-    metalness: 0.68,
+    roughness: 0.38,
+    metalness: 0.76,
+  });
+  const steelTrimMat = new THREE.MeshStandardMaterial({
+    color: '#94a3b8',
+    map: textures.brushedMetal,
+    roughness: 0.28,
+    metalness: 0.86,
   });
 
-  // Circular pedestal base + glowing cyan fulcrum halo
-  const basePlate = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.32, 0.22, 42), gunmetalMat);
-  basePlate.position.y = 0.11;
+  // === Multi-Tier Gunmetal Pedestal Base + Glowing Tech Cyan Concentric Rings ===
+  const baseProf = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(1.42, 0),
+    new THREE.Vector2(1.42, 0.055),
+    new THREE.Vector2(1.34, 0.09),
+    new THREE.Vector2(1.24, 0.14),
+    new THREE.Vector2(1.18, 0.2),
+    new THREE.Vector2(1.06, 0.24),
+    new THREE.Vector2(0, 0.24),
+  ];
+  const basePlate = new THREE.Mesh(new THREE.LatheGeometry(baseProf, 56), gunmetalMat);
   basePlate.castShadow = true;
   basePlate.receiveShadow = true;
   root.add(basePlate);
 
-  const glowRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.22, 0.028, 10, 56),
-    new THREE.MeshBasicMaterial({ color: '#0891b2' }),
+  // Outer & mid luminous cyan rings on base
+  const glowOuter = new THREE.Mesh(
+    new THREE.TorusGeometry(1.3, 0.024, 12, 64),
+    new THREE.MeshBasicMaterial({ color: '#06b6d4' }),
   );
-  glowRing.rotation.x = Math.PI / 2;
-  glowRing.position.y = 0.04;
-  root.add(glowRing);
+  glowOuter.rotation.x = Math.PI / 2;
+  glowOuter.position.y = 0.095;
+  const glowInner = new THREE.Mesh(
+    new THREE.TorusGeometry(0.92, 0.014, 10, 56),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+  );
+  glowInner.rotation.x = Math.PI / 2;
+  glowInner.position.y = 0.246;
+  const glowMid = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 0.72, 48),
+    new THREE.MeshBasicMaterial({
+      color: '#0ea5e9',
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+    }),
+  );
+  glowMid.rotation.x = -Math.PI / 2;
+  glowMid.position.y = 0.245;
+  root.add(glowOuter, glowInner, glowMid);
+
+  // 8 brass anchor bolts around pedestal flange
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.04, 6), brassMat);
+    bolt.position.set(Math.cos(a) * 1.12, 0.228, Math.sin(a) * 1.12);
+    root.add(bolt);
+  }
 
   const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.2, 3.2),
+    new THREE.PlaneGeometry(3.5, 3.5),
     new THREE.MeshBasicMaterial({
       map: textures.energyGlow,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.58,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
   );
   halo.rotation.x = -Math.PI / 2;
-  halo.position.y = 0.01;
+  halo.position.y = 0.012;
   root.add(halo);
 
-  // Fluted sculpted brass pillar via LatheGeometry
+  // === Ornate Fluted Brass Central Column & Fulcrum Assembly ===
   const pillarProf = [
-    new THREE.Vector2(0, 0.22),
-    new THREE.Vector2(0.46, 0.22),
-    new THREE.Vector2(0.42, 0.34),
-    new THREE.Vector2(0.24, 0.48),
-    new THREE.Vector2(0.14, 1.2),
-    new THREE.Vector2(0.21, 1.48),
-    new THREE.Vector2(0.12, 1.98),
-    new THREE.Vector2(0.16, 2.18),
-    new THREE.Vector2(0, 2.28),
+    new THREE.Vector2(0, 0.24),
+    new THREE.Vector2(0.56, 0.24),
+    new THREE.Vector2(0.54, 0.3),
+    new THREE.Vector2(0.46, 0.36),
+    new THREE.Vector2(0.32, 0.44),
+    new THREE.Vector2(0.26, 0.52),
+    new THREE.Vector2(0.2, 0.62),
+    new THREE.Vector2(0.145, 1.05),
+    new THREE.Vector2(0.21, 1.16),
+    new THREE.Vector2(0.165, 1.26),
+    new THREE.Vector2(0.23, 1.38),
+    new THREE.Vector2(0.155, 1.49),
+    new THREE.Vector2(0.115, 1.88),
+    new THREE.Vector2(0.175, 1.98),
+    new THREE.Vector2(0.145, 2.06),
+    new THREE.Vector2(0.2, 2.15),
+    new THREE.Vector2(0.12, 2.26),
+    new THREE.Vector2(0.16, 2.36),
+    new THREE.Vector2(0.06, 2.48),
+    new THREE.Vector2(0, 2.52),
   ];
-  const pillar = new THREE.Mesh(new THREE.LatheGeometry(pillarProf, 28), brassMat);
+  const pillar = new THREE.Mesh(new THREE.LatheGeometry(pillarProf, 40), brassMat);
   pillar.castShadow = true;
   root.add(pillar);
 
-  // Finial ornament & fulcrum cross collar
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), brassMat);
-  finial.position.y = 2.42;
-  root.add(finial);
-
-  // Front numbered coin strip tray (1–9 simple gold coins)
-  const tray = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 0.54), gunmetalMat);
-  tray.position.set(0, 0.04, 1.42);
-  tray.receiveShadow = true;
-  root.add(tray);
-  for (let i = 0; i < 9; i++) {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.055, 22), coinMat);
-    c.position.set(-1.4 + i * 0.35, 0.105, 1.42);
-    c.castShadow = true;
-    root.add(c);
+  // Decorative vertical brass ribs (fluting) along lower shaft
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.44, 6), brassDarkMat);
+    flute.position.set(Math.cos(a) * 0.165, 0.84, Math.sin(a) * 0.165);
+    root.add(flute);
   }
 
-  // Pivoting brass balance beam
+  // Ornate dark-bronze collar rings for rich metallic contrast
+  for (const [y, r, t] of [
+    [0.36, 0.46, 0.024],
+    [0.52, 0.27, 0.022],
+    [1.16, 0.215, 0.022],
+    [1.38, 0.235, 0.024],
+    [1.98, 0.18, 0.022],
+  ] as const) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 36), brassDarkMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y;
+    root.add(ring);
+  }
+
+  // Crown finial sphere & spire
+  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.125, 22, 16), brassMat);
+  finialOrb.position.y = 2.56;
+  const finialTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 16), brassMat);
+  finialTip.position.y = 2.72;
+  root.add(finialOrb, finialTip);
+
+  // Stationary graduated balance scale arc behind the pointer needle
+  const gaugePlate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.86, 0.22, 0.032),
+    new THREE.MeshStandardMaterial({
+      map: makeScaleArcTexture(),
+      roughness: 0.35,
+      metalness: 0.45,
+    }),
+  );
+  gaugePlate.position.set(0, 1.56, 0.16);
+  const gaugeRim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.26, 0.026), brassDarkMat);
+  gaugeRim.position.set(0, 1.56, 0.145);
+  root.add(gaugeRim, gaugePlate);
+
+  // === Detailed Front Numbered Coin Strip Tray (Coins 1–9 using upgraded milled gold coin!) ===
+  const trayFrame = new THREE.Mesh(new THREE.BoxGeometry(3.72, 0.1, 0.6), gunmetalMat);
+  trayFrame.position.set(0, 0.05, 1.48);
+  trayFrame.receiveShadow = true;
+  trayFrame.castShadow = true;
+  root.add(trayFrame);
+  const trayGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(3.78, 0.024, 0.65), brassMat);
+  trayGoldTrim.position.set(0, 0.022, 1.48);
+  root.add(trayGoldTrim);
+
+  for (let i = 0; i < 9; i++) {
+    const x = -1.44 + i * 0.36;
+    const well = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.156, 0.156, 0.018, 28),
+      steelTrimMat,
+    );
+    well.position.set(x, 0.098, 1.48);
+    root.add(well);
+    const numCoin = createDetailedGoldCoin(coinRes, 0.14, 0.048, {
+      customFaceMat: makeNumberedCoinFaceMat(i + 1),
+    });
+    numCoin.position.set(x, 0.125, 1.48);
+    root.add(numCoin);
+  }
+
+  // Subtle dashed cyan transfer arc hinting at tray -> left pan (like spec sheet!)
+  const arcPts = [
+    new THREE.Vector3(-1.08, 0.2, 1.42),
+    new THREE.Vector3(-1.38, 0.68, 0.85),
+    new THREE.Vector3(-1.38, 1.02, 0.28),
+  ];
+  const arcCurve = new THREE.QuadraticBezierCurve3(arcPts[0], arcPts[1], arcPts[2]);
+  const arcLineGeo = new THREE.BufferGeometry().setFromPoints(arcCurve.getPoints(28));
+  const arcLine = new THREE.Line(
+    arcLineGeo,
+    new THREE.LineDashedMaterial({
+      color: '#38bdf8',
+      dashSize: 0.09,
+      gapSize: 0.07,
+      transparent: true,
+      opacity: 0.72,
+    }),
+  );
+  arcLine.computeLineDistances();
+  root.add(arcLine);
+
+  // === Pivoting Sculpted Brass Balance Beam ===
   const beamPivot = new THREE.Group();
-  beamPivot.position.set(0, 2.14, 0);
+  beamPivot.position.set(0, 2.18, 0);
   root.add(beamPivot);
 
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.11, 0.14), brassMat);
+  // Tapered ornate arched balance beam via ExtrudeGeometry
+  const bs = new THREE.Shape();
+  bs.moveTo(-1.46, -0.02);
+  bs.quadraticCurveTo(-0.75, -0.06, -0.22, -0.14);
+  bs.lineTo(0.22, -0.14);
+  bs.quadraticCurveTo(0.75, -0.06, 1.46, -0.02);
+  bs.lineTo(1.5, 0.045);
+  bs.quadraticCurveTo(0.85, 0.1, 0.24, 0.14);
+  bs.lineTo(0, 0.22);
+  bs.lineTo(-0.24, 0.14);
+  bs.quadraticCurveTo(-0.85, 0.1, -1.5, 0.045);
+  bs.closePath();
+
+  const beamGeo = new THREE.ExtrudeGeometry(bs, {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.016,
+    bevelSegments: 2,
+  });
+  beamGeo.translate(0, 0, -0.06);
+  const beam = new THREE.Mesh(beamGeo, brassMat);
   beam.castShadow = true;
   beamPivot.add(beam);
-  const pointer = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.28, 8), brassMat);
-  pointer.rotation.x = Math.PI;
-  pointer.position.y = -0.18;
-  beamPivot.add(pointer);
 
+  // Central decorative fulcrum jewel medallion & glowing cyan ring
+  const hubOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.19, 32), brassDarkMat);
+  hubOuter.rotation.x = Math.PI / 2;
+  const hubRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.145, 0.016, 10, 32),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+  );
+  hubRing.position.z = 0.095;
+  const hubJewel = new THREE.Mesh(new THREE.SphereGeometry(0.088, 18, 14), brassMat);
+  hubJewel.position.z = 0.08;
+  beamPivot.add(hubOuter, hubRing, hubJewel);
+
+  // Ornate long brass pointer needle extending down toward the graduated arc
+  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.56, 10), chainGoldMat);
+  needle.rotation.x = Math.PI;
+  needle.position.set(0, -0.34, 0.19);
+  beamPivot.add(needle);
+
+  // Swan-neck suspension end eyelets & finials
   for (const side of [-1, 1]) {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), brassMat);
-    cap.position.x = side * 1.42;
-    beamPivot.add(cap);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 12), brassMat);
+    cap.position.set(side * 1.48, 0.02, 0);
+    const finialTipEnd = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.12, 12), brassMat);
+    finialTipEnd.rotation.z = -side * Math.PI * 0.48;
+    finialTipEnd.position.set(side * 1.59, 0.02, 0);
+    const hookRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.016, 10, 22), chainGoldMat);
+    hookRing.position.set(side * 1.42, -0.09, 0);
+    beamPivot.add(cap, finialTipEnd, hookRing);
   }
 
-  // Suspended twin golden pans (stay level as beam tilts!)
+  // === Suspended Twin Curved Brass Pans with REAL Interlocked Mini Oval Chains ===
   const makePanAssembly = () => {
     const holder = new THREE.Group();
-    // 3 thin brass suspension chains
+
+    // Small brass swivel ring at top where the 3 oval chains gather
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.014, 10, 20), chainGoldMat);
+    holder.add(topRing);
+
+    const panRimR = 0.52;
+    const panRimY = -1.08;
+
+    // 3 real interlocked mini oval chains + pan rim eyelet lugs
     for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      const chainTop = new THREE.Vector3(0, 0, 0);
-      const chainBot = new THREE.Vector3(Math.cos(a) * 0.44, -1.06, Math.sin(a) * 0.44);
-      const curve = new THREE.LineCurve3(chainTop, chainBot);
-      const ch = new THREE.Mesh(new THREE.TubeGeometry(curve, 1, 0.016, 6, false), brassMat);
-      holder.add(ch);
+      const a = (k / 3) * Math.PI * 2 + Math.PI / 6;
+      const topPt = new THREE.Vector3(Math.cos(a) * 0.04, -0.04, Math.sin(a) * 0.04);
+      const botPt = new THREE.Vector3(Math.cos(a) * panRimR, panRimY + 0.02, Math.sin(a) * panRimR);
+      const chain = createOvalChain(topPt, botPt, 12, chainGoldMat);
+      holder.add(chain);
+
+      const lug = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.012, 8, 16), brassMat);
+      lug.position.set(Math.cos(a) * (panRimR + 0.01), panRimY + 0.015, Math.sin(a) * (panRimR + 0.01));
+      lug.rotation.y = -a + Math.PI / 2;
+      holder.add(lug);
     }
-    const pan = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.49, 0.34, 0.12, 28),
-      brassMat,
-    );
-    pan.position.y = -1.1;
+
+    // Smooth sculpted curved brass bowl pan via LatheGeometry
+    const panProf = [
+      new THREE.Vector2(0, -1.21),
+      new THREE.Vector2(0.28, -1.205),
+      new THREE.Vector2(0.42, -1.16),
+      new THREE.Vector2(0.51, -1.085),
+      new THREE.Vector2(0.53, -1.072),
+      new THREE.Vector2(0.5, -1.06),
+      new THREE.Vector2(0.4, -1.13),
+      new THREE.Vector2(0.26, -1.175),
+      new THREE.Vector2(0, -1.18),
+    ];
+    const pan = new THREE.Mesh(new THREE.LatheGeometry(panProf, 42), brassMat);
     pan.castShadow = true;
     pan.receiveShadow = true;
     holder.add(pan);
 
+    const panBeadRim = new THREE.Mesh(new THREE.TorusGeometry(0.515, 0.022, 10, 48), chainGoldMat);
+    panBeadRim.rotation.x = Math.PI / 2;
+    panBeadRim.position.y = panRimY;
+    holder.add(panBeadRim);
+
     const coinsGroup = new THREE.Group();
-    coinsGroup.position.y = -1.03;
+    coinsGroup.position.y = -1.175;
     holder.add(coinsGroup);
 
     const syncCoins = (count: number) => {
       while (coinsGroup.children.length > 0) {
-        const ch = coinsGroup.children[0] as THREE.Mesh;
-        ch.geometry.dispose();
+        const ch = coinsGroup.children[0];
         coinsGroup.remove(ch);
       }
       for (let i = 0; i < count; i++) {
         const col = i % 3;
         const row = Math.floor(i / 3);
-        const cg = new THREE.CylinderGeometry(0.115, 0.115, 0.045, 18);
-        const cm = new THREE.Mesh(cg, coinMat);
-        cm.position.set((col - 1) * 0.16, 0.025 + row * 0.048, (i % 2 === 0 ? 1 : -1) * 0.06);
-        cm.castShadow = true;
-        coinsGroup.add(cm);
+        // Reuse exact upgraded milled-edge detailed gold coin!
+        const coin = createDetailedGoldCoin(coinRes, 0.125, 0.044);
+        coin.position.set(
+          (col - 1) * 0.165,
+          0.024 + row * 0.048,
+          (i % 2 === 0 ? 1 : -1) * 0.065,
+        );
+        coin.rotation.y = i * 0.45;
+        coinsGroup.add(coin);
       }
     };
     return { holder, syncCoins };
@@ -159,8 +665,8 @@ export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleCont
 
   const leftPan = makePanAssembly();
   const rightPan = makePanAssembly();
-  leftPan.holder.position.set(-1.38, 0, 0);
-  rightPan.holder.position.set(1.38, 0, 0);
+  leftPan.holder.position.set(-1.42, -0.14, 0);
+  rightPan.holder.position.set(1.42, -0.14, 0);
   beamPivot.add(leftPan.holder, rightPan.holder);
 
   let leftW = 3;
@@ -179,10 +685,10 @@ export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleCont
     },
     update: (dt, elapsed) => {
       const diff = rightW - leftW;
-      const targetAngle = THREE.MathUtils.clamp(-diff * 0.11, -0.32, 0.32) + Math.sin(elapsed * 2.1) * 0.015;
+      const targetAngle = THREE.MathUtils.clamp(-diff * 0.11, -0.32, 0.32) + Math.sin(elapsed * 2.1) * 0.014;
       curAngle = THREE.MathUtils.damp(curAngle, targetAngle, 4.5, dt);
       beamPivot.rotation.z = curAngle;
-      // Keep hanging pans vertical under gravity
+      // Keep hanging pans and oval chains strictly vertical under gravity
       leftPan.holder.rotation.z = -curAngle;
       rightPan.holder.rotation.z = -curAngle;
     },
@@ -444,36 +950,68 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   pedTopRing.position.y = 0.205;
   root.add(pedTopRing);
 
-  // Ultra-clear rounded crystal glass jar profile (open wide neck with thick rolled lip like pic)
+  // === Gleaming Square-Curved Flat-Bottom Apothecary Glass Jar (Exact Reference Silhouette!) ===
+  // Very flat bottom -> tight rounded bottom corner -> broad nearly-vertical squarish wall
+  // -> smooth rounded upper shoulder -> defined short cylindrical neck -> thick rolled mouth lip
   const jarProf = [
-    new THREE.Vector2(0, 0.2),
-    new THREE.Vector2(0.72, 0.2),
-    new THREE.Vector2(0.92, 0.34),
-    new THREE.Vector2(0.98, 0.62),
-    new THREE.Vector2(0.98, 1.08),
-    new THREE.Vector2(0.88, 1.38),
-    new THREE.Vector2(0.66, 1.54),
-    new THREE.Vector2(0.66, 1.66),
-    new THREE.Vector2(0.76, 1.72),
-    new THREE.Vector2(0.76, 1.82),
-    new THREE.Vector2(0.64, 1.86),
-    new THREE.Vector2(0.58, 1.78),
-    new THREE.Vector2(0.58, 1.56),
+    new THREE.Vector2(0.0, 0.2),
+    new THREE.Vector2(0.78, 0.2),
+    new THREE.Vector2(0.88, 0.215),
+    new THREE.Vector2(0.95, 0.265),
+    new THREE.Vector2(0.995, 0.35),
+    new THREE.Vector2(1.01, 0.44),
+    // Broad gleaming nearly-vertical squarish belly wall
+    new THREE.Vector2(1.01, 1.12),
+    new THREE.Vector2(1.0, 1.24),
+    // Graceful curved rounded shoulder turning inward to neck
+    new THREE.Vector2(0.96, 1.35),
+    new THREE.Vector2(0.88, 1.445),
+    new THREE.Vector2(0.76, 1.515),
+    new THREE.Vector2(0.65, 1.555),
+    // Distinct short cylindrical glass neck
+    new THREE.Vector2(0.625, 1.585),
+    new THREE.Vector2(0.625, 1.725),
+    // Thick rolled blue-tinted glossy glass mouth collar / lip
+    new THREE.Vector2(0.66, 1.755),
+    new THREE.Vector2(0.745, 1.78),
+    new THREE.Vector2(0.76, 1.84),
+    new THREE.Vector2(0.72, 1.895),
+    new THREE.Vector2(0.635, 1.91),
+    new THREE.Vector2(0.575, 1.875),
+    new THREE.Vector2(0.555, 1.815),
+    new THREE.Vector2(0.555, 1.575),
   ];
-  const jarGeo = new THREE.LatheGeometry(jarProf, 56);
+  const jarGeo = new THREE.LatheGeometry(jarProf, 64);
+
+  // Subtle back-face sapphire inner glass depth shell
+  const jarBack = new THREE.Mesh(
+    jarGeo,
+    new THREE.MeshPhysicalMaterial({
+      color: '#bae6fd',
+      transparent: true,
+      opacity: 0.08,
+      roughness: 0.08,
+      depthWrite: false,
+      side: THREE.BackSide,
+    }),
+  );
+  jarBack.renderOrder = 3;
+  root.add(jarBack);
+
+  // Outer ultra-glossy crystal-clear front glass shell
   const jarGlass = new THREE.Mesh(
     jarGeo,
     new THREE.MeshPhysicalMaterial({
-      color: '#e6f5ff',
+      color: '#eef8ff',
       transparent: true,
-      opacity: 0.11,
-      roughness: 0.02,
-      metalness: 0.05,
+      opacity: 0.12,
+      roughness: 0.018,
+      metalness: 0.08,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      ior: 1.52,
+      clearcoatRoughness: 0.015,
+      ior: 1.54,
       reflectivity: 1.0,
-      envMapIntensity: 1.5,
+      envMapIntensity: 1.75,
       depthWrite: false,
       side: THREE.FrontSide,
     }),
@@ -481,7 +1019,7 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   jarGlass.renderOrder = 5;
   root.add(jarGlass);
 
-  // Additive Fresnel edge-glow shader so jar edges sparkle bright & crystal-clear around the balls
+  // Crisp additive Fresnel edge-glow shader so broad curved shoulders, corners & neck gleam sharply
   const jarFresnel = new THREE.Mesh(
     jarGeo,
     new THREE.ShaderMaterial({
@@ -489,9 +1027,9 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uColor: { value: new THREE.Color('#cceeff') },
-        uPower: { value: 1.9 },
-        uIntensity: { value: 0.92 },
+        uColor: { value: new THREE.Color('#d8f3ff') },
+        uPower: { value: 2.1 },
+        uIntensity: { value: 1.02 },
       },
       vertexShader: `
         varying vec3 vNormalW;
@@ -519,77 +1057,102 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   jarFresnel.renderOrder = 6;
   root.add(jarFresnel);
 
-  // Thick glossy rolled blue-tinted glass mouth collar & bottom refraction ring
+  // Thick glossy rolled blue-tinted glass mouth lip + crisp bright inner/top rim highlights
   const collarMat = new THREE.MeshPhysicalMaterial({
-    color: '#bae6fd',
+    color: '#cceeff',
     emissive: '#38bdf8',
-    emissiveIntensity: 0.16,
+    emissiveIntensity: 0.22,
     transparent: true,
-    opacity: 0.56,
-    roughness: 0.04,
-    metalness: 0.12,
+    opacity: 0.58,
+    roughness: 0.03,
+    metalness: 0.14,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
+    clearcoatRoughness: 0.015,
     depthWrite: false,
   });
-  const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.078, 16, 56), collarMat);
+  const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(0.665, 0.072, 16, 64), collarMat);
   neckCollar.rotation.x = Math.PI / 2;
-  neckCollar.position.y = 1.76;
+  neckCollar.position.y = 1.835;
   neckCollar.renderOrder = 6;
-  const neckHighlight = new THREE.Mesh(
-    new THREE.TorusGeometry(0.68, 0.018, 10, 56),
-    new THREE.MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-    }),
-  );
-  neckHighlight.rotation.x = Math.PI / 2;
-  neckHighlight.position.y = 1.82;
-  neckHighlight.renderOrder = 7;
 
-  const baseRefract = new THREE.Mesh(
-    new THREE.TorusGeometry(0.84, 0.032, 10, 52),
+  const neckRingLower = new THREE.Mesh(
+    new THREE.TorusGeometry(0.635, 0.024, 12, 64),
     new THREE.MeshBasicMaterial({
       color: '#bae6fd',
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.58,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
   );
-  baseRefract.rotation.x = Math.PI / 2;
-  baseRefract.position.y = 0.255;
-  baseRefract.renderOrder = 6;
-  root.add(neckCollar, neckHighlight, baseRefract);
+  neckRingLower.rotation.x = Math.PI / 2;
+  neckRingLower.position.y = 1.59;
+  neckRingLower.renderOrder = 6;
 
-  // Bright vertical studio softbox specular reflection streaks on jar shoulders
-  const streakBright = new THREE.MeshBasicMaterial({
-    color: '#ffffff',
-    transparent: true,
-    opacity: 0.36,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const streakSoft = new THREE.MeshBasicMaterial({
-    color: '#e0f2fe',
-    transparent: true,
-    opacity: 0.16,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  for (const [ang, w, h, y, mat] of [
-    [-0.68, 0.09, 0.86, 0.92, streakBright],
-    [-0.46, 0.2, 0.8, 0.92, streakSoft],
-    [0.72, 0.08, 0.78, 0.9, streakBright],
-  ] as const) {
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    strip.position.set(Math.sin(ang) * 0.995, y, Math.cos(ang) * 0.995);
-    strip.rotation.y = ang;
-    strip.renderOrder = 7;
-    root.add(strip);
-  }
+  const neckHighlight = new THREE.Mesh(
+    new THREE.TorusGeometry(0.67, 0.018, 10, 64),
+    new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }),
+  );
+  neckHighlight.rotation.x = Math.PI / 2;
+  neckHighlight.position.y = 1.905;
+  neckHighlight.renderOrder = 7;
+
+  // Heavy flat-bottom thick glass refraction ring right around the rounded bottom corner
+  const baseRefractOuter = new THREE.Mesh(
+    new THREE.TorusGeometry(0.915, 0.036, 12, 64),
+    new THREE.MeshBasicMaterial({
+      color: '#bae6fd',
+      transparent: true,
+      opacity: 0.56,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  baseRefractOuter.rotation.x = Math.PI / 2;
+  baseRefractOuter.position.y = 0.255;
+  baseRefractOuter.renderOrder = 6;
+
+  const baseGlassFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(0.86, 56),
+    new THREE.MeshBasicMaterial({
+      color: '#7dd3fc',
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    }),
+  );
+  baseGlassFloor.rotation.x = -Math.PI / 2;
+  baseGlassFloor.position.y = 0.214;
+  baseGlassFloor.renderOrder = 3;
+
+  root.add(neckCollar, neckRingLower, neckHighlight, baseRefractOuter, baseGlassFloor);
+
+  // Curved molded glass specular streaks (follow exact jar belly + shoulder silhouette!)
+  const specProf = jarProf.slice(4, 12).map((v) => new THREE.Vector2(v.x + 0.008, v.y));
+  const addCurvedStreak = (phiStart: number, phiLen: number, color: string, opacity: number) => {
+    const geo = new THREE.LatheGeometry(specProf, 10, phiStart, phiLen);
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.renderOrder = 7;
+    root.add(m);
+  };
+  // Bright primary left window reflection curving up over the shoulder + soft wide sheen + crisp right rim glint
+  addCurvedStreak(-0.92, 0.13, '#ffffff', 0.42);
+  addCurvedStreak(-0.72, 0.24, '#e0f2fe', 0.16);
+  addCurvedStreak(0.74, 0.09, '#ffffff', 0.34);
+  addCurvedStreak(0.92, 0.14, '#bae6fd', 0.14);
 
   // Two glossy rounded cream dice seated cleanly in front of the jar (matches reference pic!)
   const makeDieFaceTex = (pips: number) => {
@@ -733,21 +1296,22 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
 }
 
 // =========================================================================
-// ID: CO-01 — COIN ASSET (Clean Sculpted Gold Coin "1" on Dark Pedestal)
+// ID: CO-01 — COIN ASSET (Detailed Milled-Edge Gold Coin "1" on Pedestal)
 // =========================================================================
 export function buildCoinAsset(textures: AssetSpecTextures): {
   root: THREE.Group;
   update: (dt: number, elapsed: number) => void;
 } {
   const root = new THREE.Group();
+  const coinRes = createCoinDetailResources(textures);
 
   const ped = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.12, 1.24, 0.24, 42),
+    new THREE.CylinderGeometry(1.12, 1.24, 0.24, 48),
     new THREE.MeshStandardMaterial({
       color: '#1e293b',
       map: textures.brushedMetal,
-      roughness: 0.44,
-      metalness: 0.72,
+      roughness: 0.4,
+      metalness: 0.74,
     }),
   );
   ped.position.y = 0.12;
@@ -755,54 +1319,25 @@ export function buildCoinAsset(textures: AssetSpecTextures): {
   root.add(ped);
 
   const rimRing = new THREE.Mesh(
-    new THREE.TorusGeometry(1.14, 0.022, 8, 48),
+    new THREE.TorusGeometry(1.15, 0.024, 10, 56),
     new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
   );
   rimRing.rotation.x = Math.PI / 2;
-  rimRing.position.y = 0.04;
+  rimRing.position.y = 0.045;
   root.add(rimRing);
 
-  const coinGroup = new THREE.Group();
-  coinGroup.position.y = 1.22;
+  const coinGroup = createDetailedGoldCoin(coinRes, 0.88, 0.22, {
+    heroDetail: true,
+    upright: true,
+  });
+  coinGroup.position.y = 1.24;
   root.add(coinGroup);
-
-  const edgeMat = new THREE.MeshPhysicalMaterial({
-    color: '#d9a02e',
-    roughness: 0.28,
-    metalness: 0.92,
-    clearcoat: 0.4,
-  });
-  const faceMat = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff',
-    map: textures.coinFace,
-    bumpMap: textures.coinBump,
-    bumpScale: 0.04,
-    roughness: 0.26,
-    metalness: 0.88,
-    clearcoat: 0.45,
-  });
-
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.22, 48), [
-    edgeMat,
-    faceMat,
-    faceMat,
-  ]);
-  body.rotation.x = Math.PI / 2;
-  body.castShadow = true;
-  coinGroup.add(body);
-
-  // Subtle rim collar bevel rings
-  for (const sz of [-0.105, 0.105]) {
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.032, 10, 48), edgeMat);
-    rim.position.z = sz;
-    coinGroup.add(rim);
-  }
 
   return {
     root,
     update: (dt, elapsed) => {
       coinGroup.rotation.y += dt * 0.65;
-      coinGroup.position.y = 1.22 + Math.sin(elapsed * 2.2) * 0.06;
+      coinGroup.position.y = 1.24 + Math.sin(elapsed * 2.2) * 0.055;
     },
   };
 }
