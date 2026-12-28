@@ -721,13 +721,563 @@ function buildTurntablePedestal(): THREE.Group {
   return g;
 }
 
+function createBuildingFacadeTexture(
+  wallHex: string,
+  windowDarkHex: string,
+  windowLitHex: string,
+  cols: number,
+  rows: number,
+  seed: number,
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = wallHex;
+  ctx.fillRect(0, 0, 256, 512);
+
+  const cellW = 256 / cols;
+  const cellH = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(0, r * cellH, 256, 3);
+    for (let col = 0; col < cols; col++) {
+      const hash = Math.sin(seed * 91.7 + r * 37.3 + col * 19.1) * 43758.5453;
+      const frac = hash - Math.floor(hash);
+      const px = col * cellW + cellW * 0.16;
+      const py = r * cellH + cellH * 0.2;
+      const pw = cellW * 0.68;
+      const ph = cellH * 0.58;
+
+      // Recessed window frame shadow
+      ctx.fillStyle = 'rgba(15,23,42,0.45)';
+      ctx.fillRect(px - 2, py - 2, pw + 4, ph + 4);
+
+      // Glass pane (mix of reflective cool panes & warm interior glow)
+      ctx.fillStyle = frac > 0.68 ? windowLitHex : windowDarkHex;
+      ctx.fillRect(px, py, pw, ph);
+
+      // Subtle diagonal glass sky reflection streak
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(px + 2, py + 2, pw * 0.35, ph * 0.45);
+
+      // Thin center window mullion bar
+      ctx.fillStyle = 'rgba(30,41,59,0.55)';
+      ctx.fillRect(px + pw / 2 - 1, py, 2, ph);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function createCorrugatedMetalTexture(baseHex: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 8) {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(x, 0, 3, 256);
+    ctx.fillStyle = 'rgba(0,0,0,0.14)';
+    ctx.fillRect(x + 4, 0, 3, 256);
+  }
+  // Subtle horizontal structural girts
+  for (let y = 0; y < 256; y += 64) {
+    ctx.fillStyle = 'rgba(15,23,42,0.22)';
+    ctx.fillRect(0, y, 256, 5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  return tex;
+}
+
+function createHelipadTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(128, 128, 96, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(82, 68, 22, 120);
+  ctx.fillRect(152, 68, 22, 120);
+  ctx.fillRect(82, 117, 92, 22);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSignTexture(
+  text: string,
+  bgHex: string,
+  fgHex: string,
+  accentHex?: string,
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 512, 128);
+  if (accentHex) {
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 502, 118);
+  }
+  ctx.fillStyle = fgHex;
+  ctx.font = 'bold 64px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 66);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildDetailedBuilding(
+  w: number,
+  h: number,
+  d: number,
+  palette: { wall: string; trim: string; glassDark: string; glassLit: string; awning: string },
+  style: 'tower' | 'apartment' | 'office',
+  seed: number,
+): THREE.Group {
+  const g = new THREE.Group();
+  const cols = Math.max(3, Math.round(w * 1.1));
+  const rows = Math.max(3, Math.round(h * 0.95));
+  const facadeTex = createBuildingFacadeTexture(
+    palette.wall,
+    palette.glassDark,
+    palette.glassLit,
+    cols,
+    rows,
+    seed,
+  );
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: facadeTex,
+    roughness: style === 'tower' ? 0.35 : 0.72,
+    metalness: style === 'tower' ? 0.38 : 0.08,
+  });
+  const trimMat = stdMat(palette.trim, 0.62, 0.14);
+  const glassLobbyMat = new THREE.MeshStandardMaterial({
+    color: '#1e3a5f',
+    emissive: '#3b82f6',
+    emissiveIntensity: 0.22,
+    roughness: 0.14,
+    metalness: 0.45,
+  });
+  const warmDoorMat = new THREE.MeshStandardMaterial({
+    color: '#fef3c7',
+    emissive: '#f59e0b',
+    emissiveIntensity: 0.45,
+    roughness: 0.2,
+  });
+  const hvacMat = stdMat('#64748b', 0.56, 0.42);
+  const darkMetal = stdMat('#1e293b', 0.52, 0.55);
+
+  // Ground-floor podium plinth
+  const baseH = 0.72;
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.28, baseH, d + 0.28), trimMat);
+  plinth.position.y = baseH / 2;
+  plinth.receiveShadow = true;
+  g.add(plinth);
+
+  // Main building body with detailed window facade
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+  body.position.y = h / 2 + baseH;
+  body.receiveShadow = true;
+  g.add(body);
+
+  // Corner structural pilasters
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.24, h + baseH, 0.24), trimMat);
+      pilaster.position.set(sx * (w / 2 + 0.03), (h + baseH) / 2, sz * (d / 2 + 0.03));
+      g.add(pilaster);
+    }
+  }
+
+  // Horizontal cornice / balcony ledge bands every few floors
+  const bandStep = Math.max(1.8, h / Math.max(2, Math.round(h / 2.2)));
+  for (let by = baseH + bandStep; by < h + baseH - 0.5; by += bandStep) {
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.14, d + 0.22), trimMat);
+    ledge.position.y = by;
+    g.add(ledge);
+  }
+
+  // Front entrance lobby doors + protruding awning canopy (facing +Z toward plaza!)
+  const lobbyW = Math.min(w * 0.46, 1.9);
+  const lobbyGlass = new THREE.Mesh(new THREE.BoxGeometry(lobbyW, 0.62, 0.1), glassLobbyMat);
+  lobbyGlass.position.set(0, 0.34, d / 2 + 0.14);
+  const doorGlow = new THREE.Mesh(new THREE.BoxGeometry(lobbyW * 0.42, 0.5, 0.12), warmDoorMat);
+  doorGlow.position.set(0, 0.28, d / 2 + 0.15);
+  const awning = new THREE.Mesh(
+    new THREE.BoxGeometry(lobbyW + 0.45, 0.1, 0.62),
+    stdMat(palette.awning, 0.55, 0.2),
+  );
+  awning.position.set(0, 0.72, d / 2 + 0.38);
+  g.add(lobbyGlass, doorGlow, awning);
+
+  // Small balcony railings on apartment variants
+  if (style === 'apartment') {
+    const railMat = stdMat('#334155', 0.42, 0.6);
+    for (let r = 1; r <= 3; r++) {
+      const fy = baseH + (h / 4) * r;
+      for (const sx of [-1, 1]) {
+        const bx = sx * w * 0.24;
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, 0.08, 0.38), trimMat);
+        slab.position.set(bx, fy - 0.04, d / 2 + 0.18);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, 0.22, 0.04), railMat);
+        rail.position.set(bx, fy + 0.1, d / 2 + 0.34);
+        g.add(slab, rail);
+      }
+    }
+  }
+
+  // Rooftop perimeter parapet walls
+  const roofY = h + baseH;
+  const parH = 0.28;
+  for (const sz of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, parH, 0.16), trimMat);
+    wall.position.set(0, roofY + parH / 2, sz * (d / 2));
+    g.add(wall);
+  }
+  for (const sx of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.16, parH, d + 0.18), trimMat);
+    wall.position.set(sx * (w / 2), roofY + parH / 2, 0);
+    g.add(wall);
+  }
+
+  // Stepped setback crown for high-rise towers
+  let topDeckY = roofY;
+  if (style === 'tower') {
+    const crownH = 1.65;
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(w * 0.66, crownH, d * 0.66), wallMat);
+    crown.position.y = roofY + crownH / 2;
+    const crownCap = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.72, 0.18, d * 0.72),
+      trimMat,
+    );
+    crownCap.position.y = roofY + crownH;
+    g.add(crown, crownCap);
+    topDeckY = roofY + crownH + 0.09;
+
+    // Twin antenna spires with red aviation beacon
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.075, 2.2, 8), darkMetal);
+    spire.position.set(0, topDeckY + 1.1, 0);
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#ef4444' }),
+    );
+    beacon.position.set(0, topDeckY + 2.24, 0);
+    g.add(spire, beacon);
+  } else {
+    // Penthouse access box + dual HVAC cooling units
+    const ph = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, 0.75, d * 0.34), trimMat);
+    ph.position.set(-w * 0.18, topDeckY + 0.375, -d * 0.14);
+    const phDoor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.04), darkMetal);
+    phDoor.position.set(-w * 0.18, topDeckY + 0.25, -d * 0.14 + d * 0.17 + 0.01);
+    g.add(ph, phDoor);
+
+    for (let u = 0; u < 2; u++) {
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.56), hvacMat);
+      hvac.position.set(w * 0.2, topDeckY + 0.22, (u - 0.5) * 0.78);
+      const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 14), darkMetal);
+      fan.position.set(w * 0.2, topDeckY + 0.45, (u - 0.5) * 0.78);
+      g.add(hvac, fan);
+    }
+
+    if (style === 'apartment') {
+      // Rooftop cylindrical water tank on steel legs
+      const tank = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.34, 0.55, 14),
+        stdMat('#94a3b8', 0.42, 0.48),
+      );
+      tank.position.set(w * 0.22, topDeckY + 0.65, -d * 0.24);
+      const tankCap = new THREE.Mesh(
+        new THREE.ConeGeometry(0.38, 0.22, 14),
+        stdMat('#475569', 0.5, 0.5),
+      );
+      tankCap.position.set(w * 0.22, topDeckY + 1.02, -d * 0.24);
+      const tankLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.4, 8), darkMetal);
+      tankLeg.position.set(w * 0.22, topDeckY + 0.2, -d * 0.24);
+      g.add(tank, tankCap, tankLeg);
+    }
+  }
+
+  return g;
+}
+
+function buildDetailedHospital(seed: number): THREE.Group {
+  const g = new THREE.Group();
+  const mainWallTex = createBuildingFacadeTexture('#e2e8f0', '#38bdf8', '#e0f2fe', 6, 4, seed);
+  const wingWallTex = createBuildingFacadeTexture('#cbd5e1', '#0284c7', '#bae6fd', 4, 3, seed + 17);
+
+  const mainMat = new THREE.MeshStandardMaterial({ map: mainWallTex, roughness: 0.48, metalness: 0.1 });
+  const wingMat = new THREE.MeshStandardMaterial({ map: wingWallTex, roughness: 0.52, metalness: 0.08 });
+  const whiteConcrete = stdMat('#f1f5f9', 0.65, 0.05);
+  const slateTrim = stdMat('#475569', 0.55, 0.2);
+  const medRedMat = new THREE.MeshStandardMaterial({
+    color: '#dc2626',
+    emissive: '#ef4444',
+    emissiveIntensity: 0.35,
+    roughness: 0.28,
+  });
+  const glassBay = new THREE.MeshStandardMaterial({
+    color: '#7dd3fc',
+    emissive: '#38bdf8',
+    emissiveIntensity: 0.25,
+    roughness: 0.16,
+    metalness: 0.45,
+  });
+
+  // Base campus apron
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.18, 4.4), stdMat('#334155', 0.85, 0.04));
+  pad.position.y = 0.09;
+  pad.receiveShadow = true;
+  g.add(pad);
+
+  // Main central hospital block
+  const mainH = 5.4;
+  const mainBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, mainH, 3.0), mainMat);
+  mainBody.position.y = mainH / 2 + 0.18;
+  mainBody.receiveShadow = true;
+  g.add(mainBody);
+
+  // Twin side wings
+  const wingH = 3.85;
+  for (const sx of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.75, wingH, 2.55), wingMat);
+    wing.position.set(sx * 2.85, wingH / 2 + 0.18, -0.15);
+    wing.receiveShadow = true;
+    const wingCap = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.22, 2.68), whiteConcrete);
+    wingCap.position.set(sx * 2.85, wingH + 0.28, -0.15);
+    g.add(wing, wingCap);
+  }
+
+  // Crisp red architectural stripe & white parapet around main roof
+  const roofY = mainH + 0.18;
+  const redBand = new THREE.Mesh(new THREE.BoxGeometry(4.32, 0.28, 3.12), medRedMat);
+  redBand.position.y = roofY - 0.1;
+  const roofCap = new THREE.Mesh(new THREE.BoxGeometry(4.38, 0.2, 3.18), whiteConcrete);
+  roofCap.position.y = roofY + 0.14;
+  g.add(redBand, roofCap);
+
+  // Bold 3D Red Cross Medical Emblem mounted on front center facade + HOSPITAL banner
+  const crossZ = 1.6;
+  const emblemBacking = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.32, 0.12), whiteConcrete);
+  emblemBacking.position.set(0, 3.9, crossZ - 0.04);
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.96, 0.16), medRedMat);
+  crossV.position.set(0, 3.9, crossZ + 0.02);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.32, 0.16), medRedMat);
+  crossH.position.set(0, 3.9, crossZ + 0.02);
+  g.add(emblemBacking, crossV, crossH);
+
+  const signTex = createSignTexture('HOSPITAL', '#0f172a', '#f8fafc', '#dc2626');
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(2.5, 0.56, 0.14),
+    new THREE.MeshBasicMaterial({ map: signTex }),
+  );
+  sign.position.set(0, roofY + 0.52, 1.48);
+  g.add(sign);
+
+  // Covered Ambulance Emergency Canopy Entrance + columns + glowing glass lobby
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.18, 1.4), whiteConcrete);
+  canopy.position.set(0, 1.42, 2.15);
+  const canopyStripe = new THREE.Mesh(new THREE.BoxGeometry(2.94, 0.1, 0.08), medRedMat);
+  canopyStripe.position.set(0, 1.42, 2.86);
+  const lobby = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.15, 0.12), glassBay);
+  lobby.position.set(0, 0.78, 1.52);
+  g.add(canopy, canopyStripe, lobby);
+  for (const sx of [-1.2, 1.2]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.3, 12), slateTrim);
+    col.position.set(sx, 0.78, 2.68);
+    g.add(col);
+  }
+
+  // Rooftop Helipad deck ('H') + yellow warning lights + elevator penthouse
+  const heliTex = createHelipadTexture();
+  const heliPad = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 0.14, 2.2),
+    [slateTrim, slateTrim, new THREE.MeshBasicMaterial({ map: heliTex }), slateTrim, slateTrim, slateTrim],
+  );
+  heliPad.position.set(-0.55, roofY + 0.3, -0.1);
+  g.add(heliPad);
+
+  const cornerLightMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+  for (const sx of [-1.0, 1.0]) {
+    for (const sz of [-1.0, 1.0]) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), cornerLightMat);
+      lamp.position.set(-0.55 + sx, roofY + 0.4, -0.1 + sz);
+      g.add(lamp);
+    }
+  }
+
+  const hvacCore = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.75, 1.2), slateTrim);
+  hvacCore.position.set(1.25, roofY + 0.56, -0.2);
+  g.add(hvacCore);
+
+  return g;
+}
+
+function buildDetailedFactory(): THREE.Group {
+  const g = new THREE.Group();
+  const corrTex = createCorrugatedMetalTexture('#475569');
+  const hallMat = new THREE.MeshStandardMaterial({
+    map: corrTex,
+    roughness: 0.58,
+    metalness: 0.46,
+  });
+  const darkSteel = stdMat('#1e293b', 0.48, 0.62);
+  const lightConcrete = stdMat('#94a3b8', 0.78, 0.1);
+  const skylightMat = new THREE.MeshStandardMaterial({
+    color: '#bae6fd',
+    emissive: '#38bdf8',
+    emissiveIntensity: 0.28,
+    roughness: 0.18,
+    metalness: 0.35,
+  });
+  const hazardYellow = stdMat('#eab308', 0.42, 0.2);
+  const redBandMat = stdMat('#dc2626', 0.45, 0.15);
+  const whiteBandMat = stdMat('#f1f5f9', 0.5, 0.1);
+
+  // Concrete industrial yard pad
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.2, 5.0), stdMat('#2d3748', 0.88, 0.06));
+  pad.position.y = 0.1;
+  pad.receiveShadow = true;
+  g.add(pad);
+
+  // Main wide factory hall
+  const hallW = 5.4;
+  const hallH = 3.1;
+  const hallD = 3.4;
+  const hall = new THREE.Mesh(new THREE.BoxGeometry(hallW, hallH, hallD), hallMat);
+  hall.position.set(-0.9, hallH / 2 + 0.2, -0.2);
+  hall.receiveShadow = true;
+  g.add(hall);
+
+  // Sawtooth skylight roof ridges
+  for (let i = 0; i < 3; i++) {
+    const rx = -2.6 + i * 1.7;
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.75, hallD + 0.08), darkSteel);
+    ridge.position.set(rx, hallH + 0.45, -0.2);
+    ridge.rotation.z = 0.28;
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.65, hallD - 0.2), skylightMat);
+    glass.position.set(rx + 0.74, hallH + 0.5, -0.2);
+    g.add(ridge, glass);
+  }
+
+  // Front fascia sign band
+  const facSignTex = createSignTexture('FACTORY', '#0f172a', '#fbbf24', '#f59e0b');
+  const facSign = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.54, 0.12),
+    new THREE.MeshBasicMaterial({ map: facSignTex }),
+  );
+  facSign.position.set(-0.9, hallH - 0.22, hallD / 2 - 0.16);
+  g.add(facSign);
+
+  // Twin recessed loading-bay roll-up shutter doors + canopy + yellow bollards
+  for (const dx of [-2.1, 0.1]) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.55, 0.16), darkSteel);
+    frame.position.set(dx, 0.98, hallD / 2 - 0.16);
+    const shutter = new THREE.Mesh(
+      new THREE.BoxGeometry(1.32, 1.38, 0.08),
+      stdMat('#64748b', 0.48, 0.52),
+    );
+    shutter.position.set(dx, 0.9, hallD / 2 - 0.1);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.1, 0.56), hazardYellow);
+    awning.position.set(dx, 1.82, hallD / 2 + 0.06);
+    g.add(frame, shutter, awning);
+
+    for (const bx of [-0.72, 0.72]) {
+      const bollard = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.42, 8),
+        hazardYellow,
+      );
+      bollard.position.set(dx + bx, 0.4, hallD / 2 + 0.34);
+      g.add(bollard);
+    }
+  }
+
+  // Twin tall striped industrial smokestacks with subtle drifting smoke puff clusters
+  const smokeMat = new THREE.MeshStandardMaterial({
+    color: '#cbd5e1',
+    roughness: 0.92,
+    transparent: true,
+    opacity: 0.55,
+  });
+  for (const sx of [-2.75, -1.55]) {
+    const stackH = 5.9;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.58, 1.2, 16), lightConcrete);
+    base.position.set(sx, 0.8, -1.35);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, stackH, 16), lightConcrete);
+    stack.position.set(sx, stackH / 2 + 1.2, -1.35);
+    const band1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.365, 0.55, 16), redBandMat);
+    band1.position.set(sx, stackH - 0.15 + 1.0, -1.35);
+    const band2 = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.385, 0.5, 16), whiteBandMat);
+    band2.position.set(sx, stackH - 0.65 + 1.0, -1.35);
+    const band3 = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.4, 0.5, 16), redBandMat);
+    band3.position.set(sx, stackH - 1.15 + 1.0, -1.35);
+    g.add(base, stack, band1, band2, band3);
+
+    // Soft stacked smoke puffs above rim
+    for (let k = 0; k < 3; k++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.28 + k * 0.14, 10, 8), smokeMat);
+      puff.position.set(sx + k * 0.36, stackH + 1.55 + k * 0.42, -1.35 - k * 0.18);
+      g.add(puff);
+    }
+  }
+
+  // Three cylindrical metal storage silos + overhead pipe bridge on the right flank
+  for (let i = 0; i < 3; i++) {
+    const sx = 2.65 + (i % 2) * 0.82;
+    const sz = i < 2 ? -0.85 : 0.45;
+    const silo = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.5, 3.3, 18),
+      stdMat('#94a3b8', 0.34, 0.68),
+    );
+    silo.position.set(sx, 1.85, sz);
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      stdMat('#64748b', 0.36, 0.65),
+    );
+    dome.position.set(sx, 3.5, sz);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.04, 8, 22), hazardYellow);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(sx, 2.75, sz);
+    g.add(silo, dome, collar);
+  }
+  const pipeBridge = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 2.1, 12),
+    stdMat('#cbd5e1', 0.28, 0.78),
+  );
+  pipeBridge.rotation.z = Math.PI / 2;
+  pipeBridge.position.set(1.95, 2.85, -0.85);
+  g.add(pipeBridge);
+
+  return g;
+}
+
 function buildCitySurround(textures: ProceduralTextureSet): THREE.Group {
   const g = new THREE.Group();
 
   // Wide extended horizon ground plane (zero rectangular box cutoffs!)
   const horizonGround = new THREE.Mesh(
     new THREE.CircleGeometry(72, 64),
-    stdMat('#1f293b', 0.92, 0.04),
+    stdMat('#2b3545', 0.92, 0.04),
   );
   horizonGround.rotation.x = -Math.PI / 2;
   horizonGround.position.y = -0.02;
@@ -754,35 +1304,94 @@ function buildCitySurround(textures: ProceduralTextureSet): THREE.Group {
   curb.position.y = 0.01;
   g.add(curb);
 
-  // Soft distant low-poly architectural city silhouette blocks fading into horizon fog
-  const blockGeo = new THREE.BoxGeometry(1, 1, 1);
-  const blockMat = stdMat('#273449', 0.85, 0.08);
-  const cityRing = 26;
-  const count = 34;
-  const inst = new THREE.InstancedMesh(blockGeo, blockMat, count);
-  inst.receiveShadow = true;
-  const m = new THREE.Matrix4();
-  const c = new THREE.Color();
-  const shades = ['#243044', '#29374d', '#1f2b3d', '#2e3e56'];
-  for (let i = 0; i < count; i++) {
-    const angle = (i / count) * Math.PI * 2 + 0.14;
-    const dist = cityRing + (i % 3) * 4.2 + Math.sin(i * 3.1) * 2.5;
-    const w = 2.8 + (i % 4) * 1.1;
-    const h = 2.2 + ((i * 7) % 5) * 1.9;
-    const d = 2.8 + ((i + 1) % 3) * 1.1;
-    m.compose(
-      new THREE.Vector3(Math.cos(angle) * dist, h / 2 - 0.02, Math.sin(angle) * dist),
-      new THREE.Quaternion(),
-      new THREE.Vector3(w, h, d),
-    );
-    inst.setMatrixAt(i, m);
-    c.set(shades[i % shades.length]);
-    inst.setColorAt(i, c);
+  // Asphalt perimeter roadway ring separating the construction site from surrounding city blocks
+  const roadRing = new THREE.Mesh(
+    new THREE.RingGeometry(11.4, 15.2, 64),
+    stdMat('#1f2733', 0.9, 0.03),
+  );
+  roadRing.rotation.x = -Math.PI / 2;
+  roadRing.position.y = 0.005;
+  roadRing.receiveShadow = true;
+  g.add(roadRing);
+
+  const dashMat = stdMat('#f59e0b', 0.6, 0.05);
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2;
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.015, 0.9), dashMat);
+    dash.position.set(Math.cos(a) * 13.3, 0.012, Math.sin(a) * 13.3);
+    dash.rotation.y = -a;
+    g.add(dash);
   }
-  inst.instanceMatrix.needsUpdate = true;
-  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-  inst.computeBoundingSphere();
-  g.add(inst);
+
+  // Detailed exterior city ring: Office Towers, Apartments, Hospitals & Factories facing inward
+  const palettes = [
+    { wall: '#cbd5e1', trim: '#64748b', glassDark: '#1e3a5f', glassLit: '#fde68a', awning: '#0f766e' },
+    { wall: '#94a3b8', trim: '#334155', glassDark: '#0f172a', glassLit: '#bae6fd', awning: '#1d4ed8' },
+    { wall: '#b8765c', trim: '#57534e', glassDark: '#1e293b', glassLit: '#fef3c7', awning: '#7c2d12' },
+    { wall: '#64748b', trim: '#1e293b', glassDark: '#0c4a6e', glassLit: '#e0f2fe', awning: '#b45309' },
+    { wall: '#d6cfc4', trim: '#78716c', glassDark: '#273449', glassLit: '#fef08a', awning: '#15803d' },
+  ];
+
+  type DistrictItem = {
+    kind: 'tower' | 'apartment' | 'office' | 'hospital' | 'factory';
+    angle: number;
+    dist: number;
+    w?: number;
+    h?: number;
+    d?: number;
+    paletteIdx?: number;
+  };
+
+  const layout: DistrictItem[] = [
+    // Prominent back-half skyline clearly visible in default City camera
+    { kind: 'hospital', angle: -2.08, dist: 20.4 },
+    { kind: 'tower', angle: -1.52, dist: 22.8, w: 4.2, h: 10.2, d: 3.8, paletteIdx: 1 },
+    { kind: 'factory', angle: -0.92, dist: 21.6 },
+    { kind: 'office', angle: -2.55, dist: 21.2, w: 4.4, h: 6.4, d: 3.4, paletteIdx: 0 },
+    { kind: 'apartment', angle: -0.35, dist: 20.8, w: 4.0, h: 5.8, d: 3.2, paletteIdx: 2 },
+    { kind: 'tower', angle: -2.92, dist: 24.4, w: 3.9, h: 9.0, d: 3.6, paletteIdx: 3 },
+    { kind: 'office', angle: 0.16, dist: 21.4, w: 4.2, h: 6.8, d: 3.4, paletteIdx: 4 },
+
+    // Side & rear 360° city blocks (seen when orbiting left, right, or behind)
+    { kind: 'hospital', angle: 0.82, dist: 22.0 },
+    { kind: 'apartment', angle: 1.48, dist: 22.4, w: 4.2, h: 5.6, d: 3.2, paletteIdx: 2 },
+    { kind: 'factory', angle: 2.15, dist: 22.6 },
+    { kind: 'tower', angle: 2.75, dist: 23.2, w: 4.0, h: 8.6, d: 3.6, paletteIdx: 1 },
+    { kind: 'office', angle: 3.12, dist: 21.0, w: 4.0, h: 6.2, d: 3.4, paletteIdx: 0 },
+
+    // Outer secondary high-rise depth ring
+    { kind: 'tower', angle: -1.82, dist: 27.6, w: 4.4, h: 12.2, d: 4.0, paletteIdx: 3 },
+    { kind: 'tower', angle: -1.2, dist: 28.2, w: 4.2, h: 11.4, d: 3.8, paletteIdx: 0 },
+    { kind: 'apartment', angle: -0.62, dist: 27.2, w: 4.5, h: 7.4, d: 3.6, paletteIdx: 4 },
+    { kind: 'office', angle: -2.35, dist: 27.8, w: 4.4, h: 8.2, d: 3.8, paletteIdx: 1 },
+    { kind: 'apartment', angle: 0.48, dist: 27.5, w: 4.2, h: 7.0, d: 3.4, paletteIdx: 2 },
+    { kind: 'tower', angle: 1.85, dist: 28.0, w: 4.4, h: 10.6, d: 3.8, paletteIdx: 3 },
+  ];
+
+  layout.forEach((item, idx) => {
+    const x = Math.cos(item.angle) * item.dist;
+    const z = Math.sin(item.angle) * item.dist;
+    let obj: THREE.Group;
+    if (item.kind === 'hospital') {
+      obj = buildDetailedHospital(idx + 3);
+    } else if (item.kind === 'factory') {
+      obj = buildDetailedFactory();
+    } else {
+      const pal = palettes[(item.paletteIdx ?? idx) % palettes.length];
+      obj = buildDetailedBuilding(
+        item.w ?? 4.0,
+        item.h ?? 6.8,
+        item.d ?? 3.4,
+        pal,
+        item.kind,
+        idx + 11,
+      );
+    }
+    obj.position.set(x, -0.02, z);
+    // Orient front entrance, red cross, and loading doors inward toward the construction plaza
+    obj.rotation.y = Math.atan2(-x, -z);
+    g.add(obj);
+  });
 
   return g;
 }

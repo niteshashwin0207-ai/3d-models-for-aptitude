@@ -24,7 +24,7 @@ export type WorkAction =
   | 'wave'
   | 'handoff';
 
-export type LightingMood = 'studio' | 'daylight' | 'dusk';
+export type LightingMood = 'studio' | 'daylight';
 export type ViewMode = 'city' | 'focus' | 'turntable';
 export type TurntableAngle = 'hero' | 'front' | 'side' | 'back';
 

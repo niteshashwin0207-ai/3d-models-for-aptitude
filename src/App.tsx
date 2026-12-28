@@ -737,7 +737,7 @@ export default function App() {
             {/* Right Controls: Lighting & Playback */}
             <div className="flex items-center gap-2.5">
               <div className="flex items-center rounded-md bg-slate-900/90 p-0.5 border border-slate-800">
-                {(['studio', 'daylight', 'dusk'] as LightingMood[]).map((m) => (
+                {(['studio', 'daylight'] as LightingMood[]).map((m) => (
                   <button
                     key={m}
                     type="button"
