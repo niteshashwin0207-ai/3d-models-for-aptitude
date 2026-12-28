@@ -271,12 +271,16 @@ export class AssetSpecScene {
   public setWaterTilt(deg: number) {
     this.mixture.setWaterTiltDeg(deg);
   }
-  public setMilkAmountMl(ml: number) {
-    this.mixture.setMilkAmountMl(ml);
+  public setContainerCapacityMl(ml: number) {
+    this.mixture.setContainerCapacityMl(ml);
     this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
   }
-  public setWaterAmountMl(ml: number) {
-    this.mixture.setWaterAmountMl(ml);
+  public setMixedMilkMl(ml: number) {
+    this.mixture.setMixedMilkMl(ml);
+    this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
+  }
+  public setMixedWaterMl(ml: number) {
+    this.mixture.setMixedWaterMl(ml);
     this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
   }
   public resetMixture() {

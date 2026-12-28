@@ -81,6 +81,10 @@ export interface MixtureTelemetry {
   waterTiltDeg: number;
   milkSourceMl: number;
   waterSourceMl: number;
+  containerCapacityMl: number;
+  mixedMilkMl: number;
+  mixedWaterMl: number;
+  soluteMl: number;
   mixTotalMl: number;
   milkPct: number;
   waterPct: number;

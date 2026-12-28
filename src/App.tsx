@@ -3,8 +3,11 @@ import {
   ChevronUp,
   Coins,
   FlaskConical,
+  Image,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Play,
   Plus,
@@ -62,6 +65,10 @@ export default function App() {
   const [speed, setSpeed] = useState(1.0);
   const [dockOpen, setDockOpen] = useState(true);
   const [contextLost, setContextLost] = useState(false);
+
+  // Asset Specification utility drawer/modal controls (hosted cleanly in left sidebar footer)
+  const [assetPaletteOpen, setAssetPaletteOpen] = useState(false);
+  const [assetRefSheetOpen, setAssetRefSheetOpen] = useState(false);
 
   // Designer drawer state
   const [designerOpen, setDesignerOpen] = useState(false);
@@ -378,8 +385,46 @@ export default function App() {
             </button>
           </div>
 
-          <div className="mt-auto px-4 py-3 border-t border-slate-800/80 text-[10px] text-slate-500">
-            Sessions are fully isolated.
+          <div className="mt-auto border-t border-slate-800/80">
+            {section === 'asset-spec' && (
+              <div className="p-2.5 flex flex-col gap-1.5 border-b border-slate-800/80">
+                <button
+                  type="button"
+                  onClick={() => setAssetRefSheetOpen((v) => !v)}
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
+                    assetRefSheetOpen
+                      ? 'bg-amber-500 text-slate-950 font-semibold'
+                      : 'bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <Image
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      assetRefSheetOpen ? 'text-slate-950' : 'text-amber-400'
+                    }`}
+                  />
+                  Ref Sheet
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAssetPaletteOpen((v) => !v)}
+                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
+                    assetPaletteOpen
+                      ? 'bg-slate-700 text-white font-semibold border border-slate-600'
+                      : 'bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  {assetPaletteOpen ? (
+                    <PanelRightClose className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <PanelRightOpen className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  Palette
+                </button>
+              </div>
+            )}
+            <div className="px-4 py-3 text-[10px] text-slate-500">
+              Sessions are fully isolated.
+            </div>
           </div>
         </nav>
       ) : (
@@ -400,7 +445,13 @@ export default function App() {
       {section === 'transport-pack' ? (
         <TransportPackView sidebarClosed={!sidebarOpen} />
       ) : section === 'asset-spec' ? (
-        <AssetSpecView sidebarClosed={!sidebarOpen} />
+        <AssetSpecView
+          sidebarClosed={!sidebarOpen}
+          paletteOpen={assetPaletteOpen}
+          onClosePalette={() => setAssetPaletteOpen(false)}
+          showRefSheet={assetRefSheetOpen}
+          onCloseRefSheet={() => setAssetRefSheetOpen(false)}
+        />
       ) : section === 'financial-lab' ? (
         <FinancialLabView sidebarClosed={!sidebarOpen} />
       ) : (

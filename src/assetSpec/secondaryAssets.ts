@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { JarTelemetry } from '../types/assetSpec';
 import { AssetSpecTextures } from './assetSpecTextures';
 
@@ -195,34 +196,14 @@ function createDetailedGoldCoin(
       }
       g.add(innerBeadRing);
 
-      // Subtle sculpted raised edge notch teeth along circumference for crisp side silhouette!
-      const notchCount = 48;
-      const notchGeo = new THREE.BoxGeometry(radius * 0.036, thickness * 0.92, radius * 0.025);
-      const notches = new THREE.InstancedMesh(notchGeo, res.rimMat, notchCount);
-      const dm = new THREE.Object3D();
-      for (let i = 0; i < notchCount; i++) {
-        const a = (i / notchCount) * Math.PI * 2;
-        if (opts?.upright) {
-          dm.position.set(Math.cos(a) * (radius * 1.002), Math.sin(a) * (radius * 1.002), 0);
-          dm.rotation.set(0, 0, a + Math.PI / 2);
-        } else {
-          dm.position.set(Math.cos(a) * (radius * 1.002), 0, Math.sin(a) * (radius * 1.002));
-          dm.rotation.set(0, -a, 0);
-        }
-        dm.updateMatrix();
-        notches.setMatrixAt(i, dm.matrix);
-      }
-      notches.instanceMatrix.needsUpdate = true;
-      g.add(notches);
-
-      // Fine inner ornamental dot beads on both coin faces
+      // Fine inner ornamental dot beads strictly inside both coin faces (nothing protruding outside rim!)
       const dotCount = 36;
       const dotGeo = new THREE.SphereGeometry(radius * 0.017, 6, 6);
       const dots = new THREE.InstancedMesh(dotGeo, res.rimMat, dotCount);
+      const dm = new THREE.Object3D();
       for (let i = 0; i < dotCount; i++) {
         const a = (i / dotCount) * Math.PI * 2;
         if (opts?.upright) {
-          dots.position.set(0, 0, 0);
           dm.position.set(Math.cos(a) * radius * 0.87, Math.sin(a) * radius * 0.87, s * (thickness * 0.506));
           dm.rotation.set(0, 0, 0);
         } else {
@@ -414,61 +395,99 @@ export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleCont
   halo.position.y = 0.012;
   root.add(halo);
 
-  // === Ornate Fluted Brass Central Column & Fulcrum Assembly ===
+  // === Ornate Classical Fluted Brass Central Column & Fulcrum Assembly ===
   const pillarProf = [
     new THREE.Vector2(0, 0.24),
-    new THREE.Vector2(0.56, 0.24),
-    new THREE.Vector2(0.54, 0.3),
-    new THREE.Vector2(0.46, 0.36),
-    new THREE.Vector2(0.32, 0.44),
-    new THREE.Vector2(0.26, 0.52),
-    new THREE.Vector2(0.2, 0.62),
-    new THREE.Vector2(0.145, 1.05),
-    new THREE.Vector2(0.21, 1.16),
-    new THREE.Vector2(0.165, 1.26),
-    new THREE.Vector2(0.23, 1.38),
-    new THREE.Vector2(0.155, 1.49),
-    new THREE.Vector2(0.115, 1.88),
-    new THREE.Vector2(0.175, 1.98),
-    new THREE.Vector2(0.145, 2.06),
-    new THREE.Vector2(0.2, 2.15),
-    new THREE.Vector2(0.12, 2.26),
-    new THREE.Vector2(0.16, 2.36),
-    new THREE.Vector2(0.06, 2.48),
-    new THREE.Vector2(0, 2.52),
+    new THREE.Vector2(0.62, 0.24),
+    new THREE.Vector2(0.62, 0.285),
+    new THREE.Vector2(0.55, 0.32),
+    new THREE.Vector2(0.52, 0.365),
+    new THREE.Vector2(0.42, 0.41),
+    new THREE.Vector2(0.36, 0.48),
+    new THREE.Vector2(0.28, 0.54),
+    new THREE.Vector2(0.24, 0.62),
+    new THREE.Vector2(0.185, 0.7),
+    // Lower fluted tapered shaft
+    new THREE.Vector2(0.15, 0.96),
+    new THREE.Vector2(0.175, 1.04),
+    // Ornate central double-collared urn node
+    new THREE.Vector2(0.245, 1.12),
+    new THREE.Vector2(0.195, 1.2),
+    new THREE.Vector2(0.275, 1.32),
+    new THREE.Vector2(0.255, 1.44),
+    new THREE.Vector2(0.18, 1.52),
+    // Slim upper neck rising smoothly to fulcrum yoke
+    new THREE.Vector2(0.135, 1.62),
+    new THREE.Vector2(0.115, 1.84),
+    new THREE.Vector2(0.17, 1.92),
+    new THREE.Vector2(0.145, 1.98),
+    new THREE.Vector2(0.22, 2.06),
+    new THREE.Vector2(0.195, 2.18),
+    new THREE.Vector2(0.13, 2.28),
+    new THREE.Vector2(0.175, 2.38),
+    new THREE.Vector2(0.11, 2.46),
+    new THREE.Vector2(0.06, 2.52),
+    new THREE.Vector2(0, 2.55),
   ];
-  const pillar = new THREE.Mesh(new THREE.LatheGeometry(pillarProf, 40), brassMat);
+  const pillar = new THREE.Mesh(new THREE.LatheGeometry(pillarProf, 48), brassMat);
   pillar.castShadow = true;
   root.add(pillar);
 
-  // Decorative vertical brass ribs (fluting) along lower shaft
+  // Decorative vertical fluting ribs on BOTH lower shaft and urn waist
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const fluteLow = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.022, 0.34, 6), brassDarkMat);
+    fluteLow.position.set(Math.cos(a) * 0.172, 0.84, Math.sin(a) * 0.172);
+    root.add(fluteLow);
+  }
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    const flute = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.44, 6), brassDarkMat);
-    flute.position.set(Math.cos(a) * 0.165, 0.84, Math.sin(a) * 0.165);
-    root.add(flute);
+    const ribUrn = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), chainGoldMat);
+    ribUrn.scale.set(0.7, 1.85, 0.7);
+    ribUrn.position.set(Math.cos(a) * 0.272, 1.35, Math.sin(a) * 0.272);
+    root.add(ribUrn);
   }
 
-  // Ornate dark-bronze collar rings for rich metallic contrast
+  // Ornate dark-bronze stepped molding collars + subtle glowing cyan base accent ring
   for (const [y, r, t] of [
-    [0.36, 0.46, 0.024],
-    [0.52, 0.27, 0.022],
-    [1.16, 0.215, 0.022],
-    [1.38, 0.235, 0.024],
-    [1.98, 0.18, 0.022],
+    [0.32, 0.56, 0.022],
+    [0.41, 0.425, 0.022],
+    [0.54, 0.285, 0.022],
+    [0.7, 0.19, 0.018],
+    [1.04, 0.185, 0.02],
+    [1.2, 0.21, 0.02],
+    [1.52, 0.188, 0.02],
+    [1.92, 0.178, 0.02],
+    [2.06, 0.225, 0.022],
+    [2.38, 0.18, 0.018],
   ] as const) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 36), brassDarkMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, t, 10, 44), brassDarkMat);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = y;
     root.add(ring);
   }
+  const footGlow = new THREE.Mesh(
+    new THREE.TorusGeometry(0.625, 0.015, 10, 48),
+    new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+  );
+  footGlow.rotation.x = Math.PI / 2;
+  footGlow.position.y = 0.255;
+  root.add(footGlow);
 
-  // Crown finial sphere & spire
-  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.125, 22, 16), brassMat);
-  finialOrb.position.y = 2.56;
-  const finialTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 16), brassMat);
-  finialTip.position.y = 2.72;
-  root.add(finialOrb, finialTip);
+  // Ornamental fulcrum cradle crossbar behind the beam pivot
+  const cradleBar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.22), brassDarkMat);
+  cradleBar.position.set(0, 2.08, -0.02);
+  root.add(cradleBar);
+
+  // Ornate multi-tier crown finial sphere, collar & spire
+  const finialCollar = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.02, 10, 28), brassDarkMat);
+  finialCollar.rotation.x = Math.PI / 2;
+  finialCollar.position.y = 2.48;
+  const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 18), brassMat);
+  finialOrb.position.y = 2.6;
+  const finialTip = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.22, 16), chainGoldMat);
+  finialTip.position.y = 2.78;
+  root.add(finialCollar, finialOrb, finialTip);
 
   // Stationary graduated balance scale arc behind the pointer needle
   const gaugePlate = new THREE.Mesh(
@@ -535,30 +554,39 @@ export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleCont
   beamPivot.position.set(0, 2.18, 0);
   root.add(beamPivot);
 
-  // Tapered ornate arched balance beam via ExtrudeGeometry
+  // Classical smooth-curved balance beam matching reference spec sheet:
+  // Plain straight horizontal bottom edge + graceful upper sweeping double curve (NO triangles!)
   const bs = new THREE.Shape();
-  bs.moveTo(-1.46, -0.02);
-  bs.quadraticCurveTo(-0.75, -0.06, -0.22, -0.14);
-  bs.lineTo(0.22, -0.14);
-  bs.quadraticCurveTo(0.75, -0.06, 1.46, -0.02);
-  bs.lineTo(1.5, 0.045);
-  bs.quadraticCurveTo(0.85, 0.1, 0.24, 0.14);
-  bs.lineTo(0, 0.22);
-  bs.lineTo(-0.24, 0.14);
-  bs.quadraticCurveTo(-0.85, 0.1, -1.5, 0.045);
+  bs.moveTo(-1.5, -0.055);
+  bs.lineTo(1.5, -0.055);
+  // Outer right rounded tip sweeping smoothly into smaller end curve -> gentle dip -> smooth central arch crest
+  bs.quadraticCurveTo(1.54, -0.055, 1.54, 0.0);
+  bs.bezierCurveTo(1.53, 0.085, 1.42, 0.13, 1.28, 0.115);
+  bs.bezierCurveTo(0.95, 0.085, 0.52, 0.095, 0.28, 0.175);
+  bs.bezierCurveTo(0.16, 0.215, 0.09, 0.24, 0, 0.24);
+  bs.bezierCurveTo(-0.09, 0.24, -0.16, 0.215, -0.28, 0.175);
+  bs.bezierCurveTo(-0.52, 0.095, -0.95, 0.085, -1.28, 0.115);
+  bs.bezierCurveTo(-1.42, 0.13, -1.53, 0.085, -1.54, 0.0);
+  bs.quadraticCurveTo(-1.54, -0.055, -1.5, -0.055);
   bs.closePath();
 
   const beamGeo = new THREE.ExtrudeGeometry(bs, {
     depth: 0.12,
+    curveSegments: 32,
     bevelEnabled: true,
     bevelThickness: 0.018,
-    bevelSize: 0.016,
-    bevelSegments: 2,
+    bevelSize: 0.014,
+    bevelSegments: 3,
   });
   beamGeo.translate(0, 0, -0.06);
   const beam = new THREE.Mesh(beamGeo, brassMat);
   beam.castShadow = true;
   beamPivot.add(beam);
+
+  // Subtle clean lower trim rail reinforcing the plain straight bottom edge
+  const bottomRail = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.028, 0.145), brassDarkMat);
+  bottomRail.position.set(0, -0.062, 0);
+  beamPivot.add(bottomRail);
 
   // Central decorative fulcrum jewel medallion & glowing cyan ring
   const hubOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.19, 32), brassDarkMat);
@@ -696,7 +724,7 @@ export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleCont
 }
 
 // =========================================================================
-// ID: AS-02 — MECHANICAL CLOCK (Walnut Arch, Stone Base, Gears & Angle Wedge)
+// ID: AS-02 — MECHANICAL CLOCK (Reference-Exact Walnut Arch, Spoked Gears & Marble Base)
 // =========================================================================
 export interface MechanicalClockController {
   root: THREE.Group;
@@ -704,25 +732,79 @@ export interface MechanicalClockController {
   update: (dt: number) => number;
 }
 
-function makeGearMesh(outerR: number, teeth: number, thickness: number, mat: THREE.Material) {
+function makeSpokedGearMesh(
+  outerR: number,
+  teeth: number,
+  thickness: number,
+  spokes: number,
+  mat: THREE.Material,
+) {
   const s = new THREE.Shape();
-  const innerR = outerR * 0.78;
+  const rootR = outerR * 0.82;
   for (let i = 0; i < teeth; i++) {
     const a0 = (i / teeth) * Math.PI * 2;
-    const a1 = ((i + 0.32) / teeth) * Math.PI * 2;
-    const a2 = ((i + 0.5) / teeth) * Math.PI * 2;
-    const a3 = ((i + 0.82) / teeth) * Math.PI * 2;
-    if (i === 0) s.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+    const a1 = ((i + 0.28) / teeth) * Math.PI * 2;
+    const a2 = ((i + 0.52) / teeth) * Math.PI * 2;
+    const a3 = ((i + 0.8) / teeth) * Math.PI * 2;
+    if (i === 0) s.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
     s.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
     s.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
-    s.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    s.lineTo(Math.cos(a3) * rootR, Math.sin(a3) * rootR);
   }
   s.closePath();
-  const hole = new THREE.Path();
-  hole.absarc(0, 0, outerR * 0.32, 0, Math.PI * 2, true);
-  s.holes.push(hole);
-  const geo = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: false });
+
+  // Center axle bore
+  const hubHole = new THREE.Path();
+  hubHole.absarc(0, 0, outerR * 0.16, 0, Math.PI * 2, true);
+  s.holes.push(hubHole);
+
+  // Ornamental pie-slice spoke cutouts so the gears look genuinely mechanical!
+  if (spokes >= 3) {
+    const rIn = outerR * 0.3;
+    const rOut = outerR * 0.67;
+    const gap = 0.24;
+    for (let k = 0; k < spokes; k++) {
+      const aS = (k / spokes) * Math.PI * 2 + gap * 0.5;
+      const aE = ((k + 1) / spokes) * Math.PI * 2 - gap * 0.5;
+      const hole = new THREE.Path();
+      hole.moveTo(Math.cos(aS) * rIn, Math.sin(aS) * rIn);
+      hole.absarc(0, 0, rIn, aS, aE, false);
+      hole.lineTo(Math.cos(aE) * rOut, Math.sin(aE) * rOut);
+      hole.absarc(0, 0, rOut, aE, aS, true);
+      hole.closePath();
+      s.holes.push(hole);
+    }
+  }
+
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: thickness,
+    bevelEnabled: true,
+    bevelThickness: 0.005,
+    bevelSize: 0.004,
+    bevelSegments: 1,
+  });
   geo.translate(0, 0, -thickness * 0.5);
+  return new THREE.Mesh(geo, mat);
+}
+
+function makeSpadeHandMesh(length: number, width: number, mat: THREE.Material) {
+  const s = new THREE.Shape();
+  s.moveTo(-width * 0.55, -length * 0.18);
+  s.lineTo(width * 0.55, -length * 0.18);
+  s.lineTo(width * 0.36, length * 0.62);
+  s.lineTo(width * 0.92, length * 0.72);
+  s.lineTo(0, length);
+  s.lineTo(-width * 0.92, length * 0.72);
+  s.lineTo(-width * 0.36, length * 0.62);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.003,
+    bevelSegments: 1,
+  });
+  geo.translate(0, 0, -0.011);
   return new THREE.Mesh(geo, mat);
 }
 
@@ -733,105 +815,193 @@ export function buildMechanicalClock(textures: AssetSpecTextures): MechanicalClo
     color: '#ffffff',
     map: textures.walnutWood,
     bumpMap: textures.walnutBump,
-    bumpScale: 0.03,
-    roughness: 0.42,
-    clearcoat: 0.55,
+    bumpScale: 0.032,
+    roughness: 0.34,
+    clearcoat: 0.78,
+    clearcoatRoughness: 0.18,
   });
-  const stoneMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
+  const walnutDarkMat = new THREE.MeshPhysicalMaterial({
+    color: '#321c10',
+    roughness: 0.38,
+    clearcoat: 0.65,
+  });
+  const stoneMat = new THREE.MeshPhysicalMaterial({
+    color: '#f5efe6',
     map: textures.marbleStone,
-    roughness: 0.52,
-    metalness: 0.05,
+    roughness: 0.34,
+    metalness: 0.04,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.2,
   });
   const brassMat = new THREE.MeshPhysicalMaterial({
-    color: '#daa443',
-    roughness: 0.24,
-    metalness: 0.9,
-    clearcoat: 0.4,
+    color: '#e0ab43',
+    roughness: 0.2,
+    metalness: 0.92,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.12,
+  });
+  const brassDarkMat = new THREE.MeshPhysicalMaterial({
+    color: '#a36e18',
+    roughness: 0.34,
+    metalness: 0.88,
   });
   const handMat = new THREE.MeshStandardMaterial({
-    color: '#1e293b',
-    roughness: 0.35,
-    metalness: 0.72,
+    color: '#111827',
+    roughness: 0.26,
+    metalness: 0.75,
   });
 
-  // Creamy veined marble base (#EBE3D9)
-  const stoneBase = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.32, 1.38), stoneMat);
-  stoneBase.position.y = 0.16;
+  // === Double-Stepped Rounded Veined Cream Marble Plinth Base (#EBE3D9) ===
+  const stoneBase = new THREE.Mesh(new RoundedBoxGeometry(2.96, 0.28, 1.48, 4, 0.055), stoneMat);
+  stoneBase.position.y = 0.14;
   stoneBase.castShadow = true;
   stoneBase.receiveShadow = true;
-  const stoneStep = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.14, 1.18), stoneMat);
-  stoneStep.position.y = 0.38;
+  const stoneStep = new THREE.Mesh(new RoundedBoxGeometry(2.68, 0.15, 1.24, 4, 0.04), stoneMat);
+  stoneStep.position.y = 0.34;
+  stoneStep.castShadow = true;
+  stoneStep.receiveShadow = true;
   root.add(stoneBase, stoneStep);
 
-  // Arch-top walnut wood casing (#4B2E1E)
+  // Subtle walnut skirt plinth molding sitting flush on marble step
+  const woodPlinth = new THREE.Mesh(new RoundedBoxGeometry(2.44, 0.12, 0.94, 3, 0.025), walnutDarkMat);
+  woodPlinth.position.y = 0.455;
+  woodPlinth.castShadow = true;
+  root.add(woodPlinth);
+
+  // === Sculpted Arch-Top Walnut Mantel Casing with Stepped Side Shoulders ===
   const archShape = new THREE.Shape();
-  archShape.moveTo(-1.12, 0);
-  archShape.lineTo(1.12, 0);
-  archShape.lineTo(1.12, 1.48);
-  archShape.absarc(0, 1.48, 1.12, 0, Math.PI, false);
+  archShape.moveTo(-1.18, 0);
+  archShape.lineTo(1.18, 0);
+  archShape.lineTo(1.18, 1.16);
+  archShape.quadraticCurveTo(1.18, 1.32, 1.06, 1.42);
+  archShape.absarc(0, 1.38, 1.08, 0.04, Math.PI - 0.04, false);
+  archShape.quadraticCurveTo(-1.18, 1.32, -1.18, 1.16);
   archShape.closePath();
   const casingGeo = new THREE.ExtrudeGeometry(archShape, {
-    depth: 0.74,
+    depth: 0.72,
+    curveSegments: 32,
     bevelEnabled: true,
-    bevelThickness: 0.06,
-    bevelSize: 0.05,
-    bevelSegments: 3,
+    bevelThickness: 0.075,
+    bevelSize: 0.055,
+    bevelSegments: 4,
   });
-  casingGeo.translate(0, 0, -0.37);
+  casingGeo.translate(0, 0, -0.36);
   const casing = new THREE.Mesh(casingGeo, walnutMat);
-  casing.position.y = 0.42;
+  casing.position.y = 0.49;
   casing.castShadow = true;
   casing.receiveShadow = true;
   root.add(casing);
 
-  // Brass circular bezel + Roman numeral clock dial
-  const dialCenterY = 1.65;
-  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.075, 16, 48), brassMat);
-  bezel.position.set(0, dialCenterY, 0.44);
-  root.add(bezel);
+  // Subtle decorative darker walnut inner recessed arch frame molding
+  const innerArch = new THREE.Shape();
+  innerArch.moveTo(-1.08, 0.02);
+  innerArch.lineTo(1.08, 0.02);
+  innerArch.lineTo(1.08, 1.12);
+  innerArch.absarc(0, 1.38, 1.01, -0.1, Math.PI + 0.1, false);
+  innerArch.closePath();
+  const frameGeo = new THREE.ExtrudeGeometry(innerArch, {
+    depth: 0.06,
+    curveSegments: 32,
+    bevelEnabled: true,
+    bevelThickness: 0.018,
+    bevelSize: 0.014,
+    bevelSegments: 2,
+  });
+  frameGeo.translate(0, 0, 0.36);
+  const frontFrame = new THREE.Mesh(frameGeo, walnutDarkMat);
+  frontFrame.position.y = 0.49;
+  root.add(frontFrame);
+
+  // === Gleaming Double-Stepped Brass Circular Bezel + Ivory Roman Dial ===
+  const dialCenterY = 1.66;
+  const dialZ = 0.44;
+  const bezelOuter = new THREE.Mesh(new THREE.TorusGeometry(0.985, 0.072, 18, 64), brassMat);
+  bezelOuter.position.set(0, dialCenterY, dialZ + 0.015);
+  const bezelInner = new THREE.Mesh(new THREE.TorusGeometry(0.915, 0.032, 14, 64), brassDarkMat);
+  bezelInner.position.set(0, dialCenterY, dialZ + 0.032);
+  root.add(bezelOuter, bezelInner);
 
   const dialFace = new THREE.Mesh(
-    new THREE.CircleGeometry(0.92, 48),
-    new THREE.MeshStandardMaterial({ map: textures.clockDial, roughness: 0.65 }),
+    new THREE.CircleGeometry(0.92, 64),
+    new THREE.MeshStandardMaterial({ map: textures.clockDial, roughness: 0.56 }),
   );
-  dialFace.position.set(0, dialCenterY, 0.428);
+  dialFace.position.set(0, dialCenterY, dialZ);
   root.add(dialFace);
 
-  // Exposed interlocking spinning brass gears near bottom-left of dial
-  const gearA = makeGearMesh(0.24, 12, 0.04, brassMat);
-  gearA.position.set(-0.22, dialCenterY - 0.36, 0.448);
-  const gearB = makeGearMesh(0.16, 9, 0.04, brassMat);
-  gearB.position.set(0.12, dialCenterY - 0.44, 0.452);
-  root.add(gearA, gearB);
+  // === Open-Skeleton Gear Window Cutout (4 Counter-Rotating Spoked Brass Gears!) ===
+  const cutoutX = -0.14;
+  const cutoutY = dialCenterY - 0.33;
+  const gearRecess = new THREE.Mesh(
+    new THREE.CircleGeometry(0.41, 36),
+    new THREE.MeshStandardMaterial({ color: '#1b130d', roughness: 0.85, metalness: 0.3 }),
+  );
+  gearRecess.position.set(cutoutX, cutoutY, dialZ + 0.006);
+  const gearWindowRim = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.022, 12, 48), brassMat);
+  gearWindowRim.position.set(cutoutX, cutoutY, dialZ + 0.018);
+  root.add(gearRecess, gearWindowRim);
 
-  // Dynamic glowing amber angle wedge (#F59E0B) between hands!
+  const gearA = makeSpokedGearMesh(0.21, 14, 0.028, 5, brassMat);
+  gearA.position.set(cutoutX - 0.14, cutoutY + 0.08, dialZ + 0.022);
+  const gearB = makeSpokedGearMesh(0.155, 11, 0.028, 4, brassDarkMat);
+  gearB.position.set(cutoutX + 0.14, cutoutY + 0.01, dialZ + 0.028);
+  const gearC = makeSpokedGearMesh(0.13, 10, 0.026, 4, brassMat);
+  gearC.position.set(cutoutX - 0.05, cutoutY - 0.17, dialZ + 0.025);
+  const gearD = makeSpokedGearMesh(0.085, 8, 0.024, 3, brassDarkMat);
+  gearD.position.set(cutoutX + 0.17, cutoutY - 0.19, dialZ + 0.032);
+  root.add(gearA, gearB, gearC, gearD);
+
+  // Small brass hub rivets at each gear axle
+  for (const [gx, gy] of [
+    [gearA.position.x, gearA.position.y],
+    [gearB.position.x, gearB.position.y],
+    [gearC.position.x, gearC.position.y],
+    [gearD.position.x, gearD.position.y],
+  ] as const) {
+    const pin = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), brassMat);
+    pin.position.set(gx, gy, dialZ + 0.042);
+    root.add(pin);
+  }
+
+  // === Vivid Glowing Amber Angle Wedge (#F59E0B) ===
   const wedgeMat = new THREE.MeshBasicMaterial({
     color: '#f59e0b',
     transparent: true,
-    opacity: 0.56,
+    opacity: 0.62,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   let wedgeMesh: THREE.Mesh | null = null;
 
+  // === Classic Sculpted Spade-Style Black Clock Hands ===
   const hourPivot = new THREE.Group();
-  hourPivot.position.set(0, dialCenterY, 0.478);
-  const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.48, 0.024), handMat);
-  hourHand.position.y = 0.21;
-  hourPivot.add(hourHand);
+  hourPivot.position.set(0, dialCenterY, dialZ + 0.058);
+  hourPivot.add(makeSpadeHandMesh(0.5, 0.068, handMat));
 
   const minPivot = new THREE.Group();
-  minPivot.position.set(0, dialCenterY, 0.492);
-  const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.7, 0.02), handMat);
-  minHand.position.y = 0.32;
-  minPivot.add(minHand);
+  minPivot.position.set(0, dialCenterY, dialZ + 0.075);
+  minPivot.add(makeSpadeHandMesh(0.73, 0.048, handMat));
 
-  const pinCap = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), brassMat);
-  pinCap.position.set(0, dialCenterY, 0.5);
-  root.add(hourPivot, minPivot, pinCap);
+  const pinCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.035, 24), brassDarkMat);
+  pinCollar.rotation.x = Math.PI / 2;
+  pinCollar.position.set(0, dialCenterY, dialZ + 0.082);
+  const pinCap = new THREE.Mesh(new THREE.SphereGeometry(0.048, 16, 12), brassMat);
+  pinCap.position.set(0, dialCenterY, dialZ + 0.095);
+  root.add(hourPivot, minPivot, pinCollar, pinCap);
 
-  let minutesElapsed = 10 * 60 + 18; // Start near iconic 10:18 wedge angle!
+  // Subtle curved front rim glass sheen
+  const crystalRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.885, 0.009, 8, 64),
+    new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    }),
+  );
+  crystalRing.position.set(0, dialCenterY, dialZ + 0.05);
+  root.add(crystalRing);
+
+  let minutesElapsed = 10 * 60 + 18; // Iconic angle wedge layout matching reference pic
   let speed = 1.0;
 
   const updateWedge = () => {
@@ -854,14 +1024,14 @@ export function buildMechanicalClock(textures: AssetSpecTextures): MechanicalClo
     }
     const ws = new THREE.Shape();
     ws.moveTo(0, 0);
-    const steps = 18;
+    const steps = 24;
     for (let i = 0; i <= steps; i++) {
       const a = startA + (i / steps) * delta;
-      ws.lineTo(Math.cos(a) * 0.64, Math.sin(a) * 0.64);
+      ws.lineTo(Math.cos(a) * 0.67, Math.sin(a) * 0.67);
     }
     ws.closePath();
     wedgeMesh = new THREE.Mesh(new THREE.ShapeGeometry(ws), wedgeMat);
-    wedgeMesh.position.set(0, dialCenterY, 0.46);
+    wedgeMesh.position.set(0, dialCenterY, dialZ + 0.044);
     root.add(wedgeMesh);
 
     return Math.round(THREE.MathUtils.radToDeg(diff));
@@ -877,7 +1047,9 @@ export function buildMechanicalClock(textures: AssetSpecTextures): MechanicalClo
     update: (dt) => {
       minutesElapsed += dt * 1.8 * speed;
       gearA.rotation.z -= dt * 0.85 * speed;
-      gearB.rotation.z += dt * 1.13 * speed;
+      gearB.rotation.z += dt * 1.08 * speed;
+      gearC.rotation.z += dt * 1.24 * speed;
+      gearD.rotation.z -= dt * 1.52 * speed;
       return updateWedge();
     },
   };
@@ -903,23 +1075,24 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
     roughness: 0.34,
     metalness: 0.78,
   });
+  // Exact Train deep crimson red (#a81c1c) & deep cobalt royal blue (#163ba3)
   const redMat = new THREE.MeshPhysicalMaterial({
-    color: '#ef2e2e',
-    emissive: '#7f1d1d',
-    emissiveIntensity: 0.14,
-    roughness: 0.12,
-    metalness: 0.04,
+    color: '#a81c1c',
+    emissive: '#450a0a',
+    emissiveIntensity: 0.1,
+    roughness: 0.1,
+    metalness: 0.06,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.05,
   });
   const blueMat = new THREE.MeshPhysicalMaterial({
-    color: '#2563eb',
-    emissive: '#1e3a8a',
-    emissiveIntensity: 0.16,
-    roughness: 0.12,
-    metalness: 0.04,
+    color: '#163ba3',
+    emissive: '#0c1b4d',
+    emissiveIntensity: 0.12,
+    roughness: 0.1,
+    metalness: 0.06,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.05,
   });
 
   // Sleek circular blue-rimmed glowing pedestal (matches reference pic)
@@ -983,14 +1156,14 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   ];
   const jarGeo = new THREE.LatheGeometry(jarProf, 64);
 
-  // Subtle back-face sapphire inner glass depth shell
+  // Ultra-transparent sapphire inner glass depth shell
   const jarBack = new THREE.Mesh(
     jarGeo,
     new THREE.MeshPhysicalMaterial({
       color: '#bae6fd',
       transparent: true,
-      opacity: 0.08,
-      roughness: 0.08,
+      opacity: 0.032,
+      roughness: 0.06,
       depthWrite: false,
       side: THREE.BackSide,
     }),
@@ -998,20 +1171,20 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   jarBack.renderOrder = 3;
   root.add(jarBack);
 
-  // Outer ultra-glossy crystal-clear front glass shell
+  // Outer ultra-clear crystal-transparent front glass shell
   const jarGlass = new THREE.Mesh(
     jarGeo,
     new THREE.MeshPhysicalMaterial({
-      color: '#eef8ff',
+      color: '#f0f9ff',
       transparent: true,
-      opacity: 0.12,
-      roughness: 0.018,
-      metalness: 0.08,
+      opacity: 0.045,
+      roughness: 0.012,
+      metalness: 0.04,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.015,
-      ior: 1.54,
+      clearcoatRoughness: 0.01,
+      ior: 1.5,
       reflectivity: 1.0,
-      envMapIntensity: 1.75,
+      envMapIntensity: 1.25,
       depthWrite: false,
       side: THREE.FrontSide,
     }),
@@ -1019,7 +1192,7 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   jarGlass.renderOrder = 5;
   root.add(jarGlass);
 
-  // Crisp additive Fresnel edge-glow shader so broad curved shoulders, corners & neck gleam sharply
+  // Delicate crisp Fresnel edge-glow shader so silhouette gleams crystal-clear without fogging balls
   const jarFresnel = new THREE.Mesh(
     jarGeo,
     new THREE.ShaderMaterial({
@@ -1027,9 +1200,9 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uColor: { value: new THREE.Color('#d8f3ff') },
-        uPower: { value: 2.1 },
-        uIntensity: { value: 1.02 },
+        uColor: { value: new THREE.Color('#e0f5ff') },
+        uPower: { value: 2.55 },
+        uIntensity: { value: 0.62 },
       },
       vertexShader: `
         varying vec3 vNormalW;
@@ -1057,17 +1230,17 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   jarFresnel.renderOrder = 6;
   root.add(jarFresnel);
 
-  // Thick glossy rolled blue-tinted glass mouth lip + crisp bright inner/top rim highlights
+  // Clear glossy rolled glass mouth lip + subtle crisp top highlight
   const collarMat = new THREE.MeshPhysicalMaterial({
-    color: '#cceeff',
+    color: '#d8f3ff',
     emissive: '#38bdf8',
-    emissiveIntensity: 0.22,
+    emissiveIntensity: 0.14,
     transparent: true,
-    opacity: 0.58,
-    roughness: 0.03,
-    metalness: 0.14,
+    opacity: 0.34,
+    roughness: 0.02,
+    metalness: 0.1,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.015,
+    clearcoatRoughness: 0.01,
     depthWrite: false,
   });
   const neckCollar = new THREE.Mesh(new THREE.TorusGeometry(0.665, 0.072, 16, 64), collarMat);
@@ -1076,11 +1249,11 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   neckCollar.renderOrder = 6;
 
   const neckRingLower = new THREE.Mesh(
-    new THREE.TorusGeometry(0.635, 0.024, 12, 64),
+    new THREE.TorusGeometry(0.635, 0.02, 12, 64),
     new THREE.MeshBasicMaterial({
       color: '#bae6fd',
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
@@ -1090,11 +1263,11 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   neckRingLower.renderOrder = 6;
 
   const neckHighlight = new THREE.Mesh(
-    new THREE.TorusGeometry(0.67, 0.018, 10, 64),
+    new THREE.TorusGeometry(0.67, 0.015, 10, 64),
     new THREE.MeshBasicMaterial({
       color: '#ffffff',
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.72,
       depthWrite: false,
     }),
   );
@@ -1102,13 +1275,13 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   neckHighlight.position.y = 1.905;
   neckHighlight.renderOrder = 7;
 
-  // Heavy flat-bottom thick glass refraction ring right around the rounded bottom corner
+  // Delicate bottom glass edge refraction ring
   const baseRefractOuter = new THREE.Mesh(
-    new THREE.TorusGeometry(0.915, 0.036, 12, 64),
+    new THREE.TorusGeometry(0.915, 0.028, 12, 64),
     new THREE.MeshBasicMaterial({
       color: '#bae6fd',
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.34,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }),
@@ -1122,7 +1295,7 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
     new THREE.MeshBasicMaterial({
       color: '#7dd3fc',
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.075,
       depthWrite: false,
     }),
   );
@@ -1132,7 +1305,7 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
 
   root.add(neckCollar, neckRingLower, neckHighlight, baseRefractOuter, baseGlassFloor);
 
-  // Curved molded glass specular streaks (follow exact jar belly + shoulder silhouette!)
+  // Subtle curved molded specular highlights following exact jar shoulder silhouette
   const specProf = jarProf.slice(4, 12).map((v) => new THREE.Vector2(v.x + 0.008, v.y));
   const addCurvedStreak = (phiStart: number, phiLen: number, color: string, opacity: number) => {
     const geo = new THREE.LatheGeometry(specProf, 10, phiStart, phiLen);
@@ -1148,63 +1321,70 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
     m.renderOrder = 7;
     root.add(m);
   };
-  // Bright primary left window reflection curving up over the shoulder + soft wide sheen + crisp right rim glint
-  addCurvedStreak(-0.92, 0.13, '#ffffff', 0.42);
-  addCurvedStreak(-0.72, 0.24, '#e0f2fe', 0.16);
-  addCurvedStreak(0.74, 0.09, '#ffffff', 0.34);
-  addCurvedStreak(0.92, 0.14, '#bae6fd', 0.14);
+  addCurvedStreak(-0.92, 0.11, '#ffffff', 0.28);
+  addCurvedStreak(-0.74, 0.2, '#e0f2fe', 0.085);
+  addCurvedStreak(0.75, 0.08, '#ffffff', 0.22);
 
-  // Two glossy rounded cream dice seated cleanly in front of the jar (matches reference pic!)
-  const makeDieFaceTex = (pips: number) => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#f8f2e4';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = 'rgba(180,165,140,0.4)';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, 246, 246);
-    const coords: Record<number, [number, number][]> = {
-      1: [[128, 128]],
-      2: [[70, 70], [186, 186]],
-      3: [[70, 70], [128, 128], [186, 186]],
-      4: [[70, 70], [186, 70], [70, 186], [186, 186]],
-      5: [[70, 70], [186, 70], [128, 128], [70, 186], [186, 186]],
-      6: [[70, 62], [186, 62], [70, 128], [186, 128], [70, 194], [186, 194]],
-    };
-    ctx.fillStyle = '#1e293b';
-    for (const [px, py] of coords[pips] ?? []) {
-      ctx.beginPath();
-      ctx.arc(px, py, 21, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+  // Two glossy rounded DARKER dice with smooth curved corners & true 3D recessed pips!
+  const pipMat = new THREE.MeshStandardMaterial({
+    color: '#090d16',
+    roughness: 0.28,
+    metalness: 0.12,
+  });
+  const dieBodyMat = new THREE.MeshPhysicalMaterial({
+    color: '#b8aa93',
+    roughness: 0.22,
+    metalness: 0.05,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.1,
+  });
+  const pipGeo = new THREE.CylinderGeometry(0.031, 0.031, 0.01, 16);
+  const pipLayouts: Record<number, [number, number][]> = {
+    1: [[0, 0]],
+    2: [[-0.072, -0.072], [0.072, 0.072]],
+    3: [[-0.076, -0.076], [0, 0], [0.076, 0.076]],
+    4: [[-0.072, -0.072], [0.072, -0.072], [-0.072, 0.072], [0.072, 0.072]],
+    5: [[-0.076, -0.076], [0.076, -0.076], [0, 0], [-0.076, 0.076], [0.076, 0.076]],
+    6: [[-0.072, -0.084], [0.072, -0.084], [-0.072, 0], [0.072, 0], [-0.072, 0.084], [0.072, 0.084]],
   };
-  const dieGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
-  const dieMats = (faces: number[]) =>
-    faces.map(
-      (n) =>
-        new THREE.MeshPhysicalMaterial({
-          map: makeDieFaceTex(n),
-          roughness: 0.22,
-          clearcoat: 0.72,
-          clearcoatRoughness: 0.14,
-        }),
-    );
-  const die1 = new THREE.Mesh(dieGeo, dieMats([3, 4, 2, 5, 6, 1]));
+  const dieGeo = new RoundedBoxGeometry(0.42, 0.42, 0.42, 5, 0.088);
+  const makeCurvedDie = (faces: [number, number, number, number, number, number]) => {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(dieGeo, dieBodyMat);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    const defs: { n: number; pos: [number, number, number]; rot: [number, number, number]; uAxis: 'x' | 'z'; vAxis: 'y' | 'z' }[] = [
+      { n: faces[0], pos: [0, 0, 0.207], rot: [Math.PI / 2, 0, 0], uAxis: 'x', vAxis: 'y' },   // +Z
+      { n: faces[1], pos: [0, 0, -0.207], rot: [-Math.PI / 2, 0, 0], uAxis: 'x', vAxis: 'y' }, // -Z
+      { n: faces[2], pos: [0.207, 0, 0], rot: [0, 0, -Math.PI / 2], uAxis: 'z', vAxis: 'y' },  // +X
+      { n: faces[3], pos: [-0.207, 0, 0], rot: [0, 0, Math.PI / 2], uAxis: 'z', vAxis: 'y' },  // -X
+      { n: faces[4], pos: [0, 0.207, 0], rot: [0, 0, 0], uAxis: 'x', vAxis: 'z' },             // +Y
+      { n: faces[5], pos: [0, -0.207, 0], rot: [Math.PI, 0, 0], uAxis: 'x', vAxis: 'z' },      // -Y
+    ];
+    for (const f of defs) {
+      for (const [u, v] of pipLayouts[f.n] ?? []) {
+        const pip = new THREE.Mesh(pipGeo, pipMat);
+        pip.position.set(f.pos[0], f.pos[1], f.pos[2]);
+        if (f.uAxis === 'x') pip.position.x += u;
+        else pip.position.z += u;
+        if (f.vAxis === 'y') pip.position.y += v;
+        else pip.position.z += v;
+        pip.rotation.set(f.rot[0], f.rot[1], f.rot[2]);
+        g.add(pip);
+      }
+    }
+    return g;
+  };
+
+  const die1 = makeCurvedDie([6, 1, 3, 4, 2, 5]);
   die1.position.set(0.32, 0.21, 1.06);
   die1.rotation.y = 0.28;
-  die1.castShadow = true;
-  die1.receiveShadow = true;
 
-  const die2 = new THREE.Mesh(dieGeo, dieMats([2, 5, 1, 6, 3, 4]));
+  const die2 = makeCurvedDie([3, 4, 5, 2, 1, 6]);
   die2.position.set(0.84, 0.21, 0.94);
   die2.rotation.y = -0.36;
-  die2.castShadow = true;
-  die2.receiveShadow = true;
   root.add(die1, die2);
 
   // 5 Red + 3 Blue glossy marble balls packed visibly inside the crystal-clear jar
