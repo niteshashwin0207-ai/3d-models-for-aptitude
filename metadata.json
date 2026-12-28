@@ -1,0 +1,6 @@
+{
+  "name": "Modular Character Lab",
+  "description": "Interactive 3D stylized character lab and live modular construction site with custom character designer and work animations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
