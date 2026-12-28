@@ -55,9 +55,9 @@ const CAMERA_PRESETS: Record<
     side: { pos: [7.8, 1.8, 0.4], target: [0, 1.2, 0] },
   },
   factory: {
-    iso: { pos: [4.2, 3.6, 7.8], target: [0.1, 1.35, -0.1] },
-    front: { pos: [0.1, 1.9, 8.8], target: [0.1, 1.35, -0.1] },
-    side: { pos: [8.4, 2.2, 0.2], target: [0.1, 1.2, -0.1] },
+    iso: { pos: [4.6, 3.8, 8.8], target: [0.2, 1.25, 0.45] },
+    front: { pos: [0.2, 2.05, 9.6], target: [0.2, 1.25, 0.45] },
+    side: { pos: [9.0, 2.35, 0.6], target: [0.2, 1.15, 0.45] },
   },
   chairs: {
     iso: { pos: [3.0, 2.35, 7.2], target: [0, 0.95, 0] },

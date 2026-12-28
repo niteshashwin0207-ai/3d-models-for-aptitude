@@ -433,7 +433,7 @@ export function buildCharacterRig(
   const soleMat = makeMat('#334155', 0.82, 0.02, { envMapIntensity: 0.25 });
   const gloveMat = makeMat('#1e293b', 0.78, 0.04, { envMapIntensity: 0.25 });
   const handMat = config.hasGloves ? gloveMat : skinMat;
-  const whiteShirtMat = makeMat('#94a3b8', 0.74, 0.02, { envMapIntensity: 0.28 });
+  const whiteShirtMat = makeMat('#cbd5e1', 0.72, 0.02, { envMapIntensity: 0.3 });
 
   // Soft radial contact shadow flush on ground
   const contactShadow = new THREE.Mesh(

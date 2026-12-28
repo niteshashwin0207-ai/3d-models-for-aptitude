@@ -690,7 +690,7 @@ function buildInterviewerDesk(textures: ProceduralTextureSet): THREE.Group {
 function buildSitBlock(textures: ProceduralTextureSet): THREE.Group {
   const g = new THREE.Group();
   const block = new THREE.Mesh(
-    new THREE.BoxGeometry(0.76, 0.42, 0.56),
+    new THREE.BoxGeometry(0.78, 0.26, 0.5),
     new THREE.MeshStandardMaterial({
       map: textures.concrete,
       roughnessMap: textures.concreteRough,
@@ -698,7 +698,7 @@ function buildSitBlock(textures: ProceduralTextureSet): THREE.Group {
       metalness: 0.02,
     }),
   );
-  block.position.y = 0.21;
+  block.position.y = 0.13;
   block.castShadow = true;
   block.receiveShadow = true;
   g.add(block);
@@ -888,7 +888,12 @@ export function buildSiteProps(textures: ProceduralTextureSet): SitePropsResult 
     stations: {
       buildWall: { x: -1.64, z: -1.74, yaw: 0.0 },
       sandPile: { x: 3.68, z: 0.02, yaw: Math.atan2(4.55 - 3.68, -1.15 - 0.02) - 0.76 },
-      sitBlock: { x: 4.4, z: 2.35, yaw: -1.15, sitSeatY: 0.41 },
+      sitBlock: {
+        x: 4.4 + Math.sin(-1.15) * 0.16,
+        z: 2.35 + Math.cos(-1.15) * 0.16,
+        yaw: -1.15,
+        sitSeatY: 0.26,
+      },
       desk: { x: -5.6, z: 2.55, yaw: 0.52 },
       handoffA: { x: -0.58, z: 1.85, yaw: Math.PI / 2 },
       handoffB: { x: 0.58, z: 1.85, yaw: -Math.PI / 2 },

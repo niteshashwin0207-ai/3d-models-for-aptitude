@@ -76,19 +76,19 @@ export const SKIN_PALETTE = [
 /** Deep, rich outfit & accent colors (non-pale palette) */
 export const ACCENT_SWATCHES = [
   '#B45309', // Deep Burnt Orange Worker
-  '#1E3A8A', // Deep Royal Blue Worker / Son Hoodie
+  '#1E3A8A', // Deep Navy-Royal Blue Worker
+  '#2563EB', // Vivid Cobalt Blue (Boy / Son)
+  '#0284C7', // Rich Sky / Water Blue (Walking Hoodie)
   '#C27803', // Deep Amber Hard Hat / Wheelbarrow
-  '#5B1620', // Deep Oxblood Father Sweater
-  '#1D4ED8', // Deep Sapphire Student Hoodie (boy holding book)
-  '#4C1D95', // Deep Royal Purple Student Hoodie
-  '#14532D', // Deep Forest Green Student Hoodie
-  '#111827', // Deep Slate Waistcoat / Pants
+  '#A81C1C', // Train Locomotive Red (Father Sweater)
+  '#6D28D9', // Rich Royal Purple Student Hoodie
+  '#15803D', // Rich Forest-Emerald Green Student Hoodie
+  '#475569', // Solid Slate Grey Interviewer Coat
+  '#334155', // Charcoal Slate Trousers
   '#1E293B', // Deep Charcoal Work Trousers
   '#4A3828', // Deep Espresso Khaki Chinos
-  '#0B1120', // Obsidian Charcoal
   '#C2410C', // Deep Safety Orange
   '#0E7490', // Deep Petrol Teal
-  '#64748B', // Deep Slate Gray
 ];
 
 export const HAIR_SWATCHES = [
@@ -212,10 +212,10 @@ export const DEFAULT_CHARACTERS: CharacterConfig[] = [
     hasHardHat: false,
     hardHatColor: '#C27803',
     outfit: 'interviewer',
-    primaryColor: '#0F172A',
+    primaryColor: '#475569',
     secondaryColor: '#1E3A8A',
-    pantsColor: '#0F172A',
-    shoeColor: '#0B1120',
+    pantsColor: '#334155',
+    shoeColor: '#111827',
     hasToolBelt: false,
     hasBackpack: false,
     hasGloves: false,
@@ -240,7 +240,7 @@ export const DEFAULT_CHARACTERS: CharacterConfig[] = [
     hasHardHat: false,
     hardHatColor: '#C27803',
     outfit: 'sweater',
-    primaryColor: '#5B1620',
+    primaryColor: '#A81C1C',
     secondaryColor: '#1E3A5F',
     pantsColor: '#4A3828',
     shoeColor: '#261810',
@@ -267,8 +267,8 @@ export const DEFAULT_CHARACTERS: CharacterConfig[] = [
     hasHardHat: false,
     hardHatColor: '#C27803',
     outfit: 'hoodie',
-    primaryColor: '#1D4ED8',
-    secondaryColor: '#172554',
+    primaryColor: '#2563EB',
+    secondaryColor: '#1D4ED8',
     pantsColor: '#1E293B',
     shoeColor: '#111827',
     hasToolBelt: false,
@@ -294,8 +294,8 @@ export const DEFAULT_CHARACTERS: CharacterConfig[] = [
     hasHardHat: false,
     hardHatColor: '#C27803',
     outfit: 'hoodie',
-    primaryColor: '#0369A1',
-    secondaryColor: '#0C4A6E',
+    primaryColor: '#0284C7',
+    secondaryColor: '#0369A1',
     pantsColor: '#1E293B',
     shoeColor: '#172554',
     hasToolBelt: false,
@@ -322,8 +322,8 @@ export const DEFAULT_CHARACTERS: CharacterConfig[] = [
     hasHardHat: false,
     hardHatColor: '#C27803',
     outfit: 'hoodie',
-    primaryColor: '#4C1D95',
-    secondaryColor: '#3730A3',
+    primaryColor: '#6D28D9',
+    secondaryColor: '#5B21B6',
     pantsColor: '#111827',
     shoeColor: '#1E293B',
     hasToolBelt: false,
@@ -349,8 +349,8 @@ export const DEFAULT_CHARACTERS: CharacterConfig[] = [
     hasHardHat: false,
     hardHatColor: '#C27803',
     outfit: 'hoodie',
-    primaryColor: '#14532D',
-    secondaryColor: '#0F3D24',
+    primaryColor: '#15803D',
+    secondaryColor: '#166534',
     pantsColor: '#1E293B',
     shoeColor: '#18181B',
     hasToolBelt: false,
@@ -358,8 +358,8 @@ export const DEFAULT_CHARACTERS: CharacterConfig[] = [
     hasGloves: false,
     handProp: 'none',
     action: 'sit',
-    homeX: 4.4,
-    homeZ: 2.35,
+    homeX: 4.4 + Math.sin(-1.15) * 0.16,
+    homeZ: 2.35 + Math.cos(-1.15) * 0.16,
     homeYaw: -1.15,
   },
 ];

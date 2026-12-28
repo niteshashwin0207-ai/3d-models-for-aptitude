@@ -1,5 +1,4 @@
 import {
-  Check,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -7,7 +6,6 @@ import {
   Dices,
   Droplets,
   FlaskConical,
-  PanelRightClose,
   Pause,
   Play,
   RotateCcw,
@@ -17,7 +15,6 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AssetSpecScene } from '../assetSpec/AssetSpecScene';
 import {
-  ASSET_GLOBAL_PALETTE,
   ASSET_SPEC_LIST,
   ASSET_VIEW_OPTIONS,
   AssetSpecId,
@@ -41,14 +38,10 @@ const SPEC_SHEET_URL =
 
 export function AssetSpecView({
   sidebarClosed = false,
-  paletteOpen = false,
-  onClosePalette,
   showRefSheet = false,
   onCloseRefSheet,
 }: {
   sidebarClosed?: boolean;
-  paletteOpen?: boolean;
-  onClosePalette?: () => void;
   showRefSheet?: boolean;
   onCloseRefSheet?: () => void;
 }) {
@@ -58,7 +51,6 @@ export function AssetSpecView({
   const [asset, setAsset] = useState<AssetSpecId>('mixture');
   const [view, setView] = useState<AssetViewId>('iso');
   const [dockOpen, setDockOpen] = useState(true);
-  const [copiedHex, setCopiedHex] = useState<string | null>(null);
 
   // Mixture state
   const [milkTilt, setMilkTilt] = useState(0);
@@ -259,14 +251,6 @@ export function AssetSpecView({
     setScaleLeft(nextL);
     setScaleRight(nextR);
     sceneRef.current?.setScaleWeights(nextL, nextR);
-  };
-
-  const handleCopyHex = (hex: string) => {
-    navigator.clipboard?.writeText(hex).catch(() => {});
-    setCopiedHex(hex);
-    window.setTimeout(() => {
-      setCopiedHex((cur) => (cur === hex ? null : cur));
-    }, 1200);
   };
 
   return (
@@ -930,60 +914,6 @@ export function AssetSpecView({
           )}
         </div>
       </div>
-
-      {/* Collapsible Right Global Color Palette (Exact Spec Swatches) */}
-      {paletteOpen && (
-        <aside className="w-[248px] shrink-0 h-full border-l border-slate-800 bg-[#0b1220] text-slate-100 flex flex-col overflow-y-auto dock-scroll">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/90">
-            <div>
-              <h2 className="text-xs font-semibold tracking-wide text-amber-400 uppercase">
-                Global Palette
-              </h2>
-              <p className="text-[10px] text-slate-400">Click any swatch to copy hex</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onClosePalette?.()}
-              className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
-              aria-label="Hide palette"
-            >
-              <PanelRightClose className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="px-3 py-2.5 space-y-1">
-            {ASSET_GLOBAL_PALETTE.map((swatch) => {
-              const isCopied = copiedHex === swatch.hex;
-              return (
-                <button
-                  key={swatch.hex + swatch.name}
-                  type="button"
-                  onClick={() => handleCopyHex(swatch.hex)}
-                  className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-5 h-4 rounded-sm shrink-0 border border-white/15"
-                      style={{ backgroundColor: swatch.hex }}
-                    />
-                    <span className="text-[11px] text-slate-200 truncate">{swatch.name}</span>
-                  </div>
-                  <span className="flex items-center gap-1 text-[10px] font-mono text-slate-400 shrink-0">
-                    {isCopied ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-400" />
-                        <span className="text-emerald-400">Copied</span>
-                      </>
-                    ) : (
-                      swatch.hex
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
-      )}
     </div>
   );
 }

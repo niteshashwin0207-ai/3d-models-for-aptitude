@@ -1,4 +1,5 @@
 import {
+  Check,
   ChevronDown,
   ChevronUp,
   Coins,
@@ -34,10 +35,15 @@ import {
   WORK_ACTIONS,
   WorkAction,
 } from './types/character';
+import { ASSET_GLOBAL_PALETTE } from './types/assetSpec';
 import { AppSection } from './types/transport';
 
-const STORAGE_KEY = 'modular-character-lab-v2';
-const LEGACY_STORAGE_KEY = 'modular-character-lab-v1';
+const STORAGE_KEY = 'modular-character-lab-v4';
+const LEGACY_STORAGE_KEYS = [
+  'modular-character-lab-v3',
+  'modular-character-lab-v2',
+  'modular-character-lab-v1',
+];
 
 const REF_SHEETS: Record<AppSection, { title: string; url: string }> = {
   'character-lab': {
@@ -65,13 +71,16 @@ function loadSavedCharacters(): CharacterConfig[] {
       const parsed = JSON.parse(raw) as CharacterConfig[];
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
-    // Migrate only user-created custom characters from v1 so built-in defaults receive the new deep palette
-    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacy) {
-      const parsed = JSON.parse(legacy) as CharacterConfig[];
-      if (Array.isArray(parsed)) {
-        const customs = parsed.filter((c) => c.isCustom);
-        if (customs.length > 0) return [...DEFAULT_CHARACTERS, ...customs];
+    // Migrate only user-created custom characters so built-in defaults receive updated colors & sit position
+    for (const key of LEGACY_STORAGE_KEYS) {
+      const legacy = localStorage.getItem(key);
+      if (legacy) {
+        const parsed = JSON.parse(legacy) as CharacterConfig[];
+        if (Array.isArray(parsed)) {
+          const customs = parsed.filter((c) => c.isCustom);
+          if (customs.length > 0) return [...DEFAULT_CHARACTERS, ...customs];
+          break;
+        }
       }
     }
     return DEFAULT_CHARACTERS;
@@ -97,9 +106,18 @@ export default function App() {
   const [dockOpen, setDockOpen] = useState(true);
   const [contextLost, setContextLost] = useState(false);
 
-  // Sidebar footer utility controls (Ref Sheet works across all 4 sessions)
+  // Sidebar footer utility controls (Ref Sheet & Palette work across all 4 sessions)
   const [assetPaletteOpen, setAssetPaletteOpen] = useState(false);
+  const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [refSheetOpen, setRefSheetOpen] = useState(false);
+
+  const handleCopyHex = (hex: string) => {
+    navigator.clipboard?.writeText(hex).catch(() => {});
+    setCopiedHex(hex);
+    window.setTimeout(() => {
+      setCopiedHex((cur) => (cur === hex ? null : cur));
+    }, 1200);
+  };
 
   // Designer drawer state
   const [designerOpen, setDesignerOpen] = useState(false);
@@ -434,24 +452,22 @@ export default function App() {
                 />
                 Ref Sheet
               </button>
-              {section === 'asset-spec' && (
-                <button
-                  type="button"
-                  onClick={() => setAssetPaletteOpen((v) => !v)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
-                    assetPaletteOpen
-                      ? 'bg-slate-700 text-white font-semibold border border-slate-600'
-                      : 'bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white border border-slate-800'
-                  }`}
-                >
-                  {assetPaletteOpen ? (
-                    <PanelRightClose className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <PanelRightOpen className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  Palette
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setAssetPaletteOpen((v) => !v)}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
+                  assetPaletteOpen
+                    ? 'bg-slate-700 text-white font-semibold border border-slate-600'
+                    : 'bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white border border-slate-800'
+                }`}
+              >
+                {assetPaletteOpen ? (
+                  <PanelRightClose className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <PanelRightOpen className="w-3.5 h-3.5 shrink-0" />
+                )}
+                Palette
+              </button>
             </div>
             <div className="px-4 py-3 text-[10px] text-slate-500">
               Sessions are fully isolated.
@@ -478,8 +494,6 @@ export default function App() {
       ) : section === 'asset-spec' ? (
         <AssetSpecView
           sidebarClosed={!sidebarOpen}
-          paletteOpen={assetPaletteOpen}
-          onClosePalette={() => setAssetPaletteOpen(false)}
           showRefSheet={false}
           onCloseRefSheet={() => setRefSheetOpen(false)}
         />
@@ -768,6 +782,60 @@ export default function App() {
         </div>
       </div>
         </div>
+      )}
+
+      {/* Global Color Palette Drawer (Available Across All 4 Sessions) */}
+      {assetPaletteOpen && (
+        <aside className="w-[248px] shrink-0 h-full border-l border-slate-800 bg-[#0b1220] text-slate-100 flex flex-col overflow-y-auto dock-scroll">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800/90">
+            <div>
+              <h2 className="text-xs font-semibold tracking-wide text-amber-400 uppercase">
+                Global Palette
+              </h2>
+              <p className="text-[10px] text-slate-400">Click any swatch to copy hex</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAssetPaletteOpen(false)}
+              className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              aria-label="Hide palette"
+            >
+              <PanelRightClose className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="px-3 py-2.5 space-y-1">
+            {ASSET_GLOBAL_PALETTE.map((swatch) => {
+              const isCopied = copiedHex === swatch.hex;
+              return (
+                <button
+                  key={swatch.hex + swatch.name}
+                  type="button"
+                  onClick={() => handleCopyHex(swatch.hex)}
+                  className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-5 h-4 rounded-sm shrink-0 border border-white/15"
+                      style={{ backgroundColor: swatch.hex }}
+                    />
+                    <span className="text-[11px] text-slate-200 truncate">{swatch.name}</span>
+                  </div>
+                  <span className="flex items-center gap-1 text-[10px] font-mono text-slate-400 shrink-0">
+                    {isCopied ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        <span className="text-emerald-400">Copied</span>
+                      </>
+                    ) : (
+                      swatch.hex
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
       )}
 
       {/* Unified Reference Sheet Modal for Active Session */}

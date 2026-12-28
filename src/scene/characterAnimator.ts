@@ -877,24 +877,25 @@ export function updateCharacterAnimation(rig: CharacterRig, opts: AnimateOptions
     }
 
     case 'sit': {
-      const seatY = opts.activeStation?.sitSeatY ?? 0.41;
-      pelvisY = seatY + Math.sin(t * 1.9) * 0.008;
-      setJoint(j.spine, 0.06 + Math.sin(t * 1.9) * 0.018, Math.sin(t * 0.6) * 0.07, 0, dt, 8);
-      setJoint(j.head, 0.03, Math.sin(t * 0.65) * 0.14, Math.sin(t * 0.45) * 0.035, dt, 8);
+      const seatTopY = opts.activeStation?.sitSeatY ?? 0.26;
+      // Rest thigh underside flush on top of block regardless of character scale
+      pelvisY = seatTopY / rig.config.scale + 0.142 + Math.sin(t * 1.9) * 0.005;
+      setJoint(j.spine, 0.05 + Math.sin(t * 1.9) * 0.015, Math.sin(t * 0.6) * 0.06, 0, dt, 8);
+      setJoint(j.head, 0.03, Math.sin(t * 0.65) * 0.13, Math.sin(t * 0.45) * 0.03, dt, 8);
 
-      // Seated 90-degree bent legs
-      const footTap = Math.max(0, Math.sin(t * 2.8)) * 0.07;
-      setJoint(j.hipL, -1.48, 0, -0.07, dt, 10);
-      setJoint(j.kneeL, 1.48, 0, 0, dt, 10);
+      // Seated bent legs with feet planted flat in front of the concrete block
+      const footTap = Math.max(0, Math.sin(t * 2.8)) * 0.055;
+      setJoint(j.hipL, -1.34, 0, -0.06, dt, 10);
+      setJoint(j.kneeL, 1.34, 0, 0, dt, 10);
       setJoint(j.ankleL, 0.0, 0, 0, dt, 10);
-      setJoint(j.hipR, -1.48, 0, 0.07, dt, 10);
-      setJoint(j.kneeR, 1.48, 0, 0, dt, 10);
+      setJoint(j.hipR, -1.34, 0, 0.06, dt, 10);
+      setJoint(j.kneeR, 1.34, 0, 0, dt, 10);
       setJoint(j.ankleR, -footTap, 0, 0, dt, 10);
 
       rig.root.updateMatrixWorld(true);
       // Hands resting cleanly ABOVE thighs/knees via IK (zero thigh penetration!)
-      solveArmIKInSpineSpace(rig, 'L', [-0.18, 0.08, 0.31], [-0.95, -0.2, 0], ikBlend);
-      solveArmIKInSpineSpace(rig, 'R', [0.18, 0.08, 0.31], [0.95, -0.2, 0], ikBlend);
+      solveArmIKInSpineSpace(rig, 'L', [-0.18, 0.11, 0.3], [-0.95, -0.2, 0], ikBlend);
+      solveArmIKInSpineSpace(rig, 'R', [0.18, 0.11, 0.3], [0.95, -0.2, 0], ikBlend);
       break;
     }
 
