@@ -420,15 +420,20 @@ export function buildCharacterRig(
   root.scale.setScalar(config.scale);
   root.name = `character-${config.id}`;
 
-  const skinMat = makeMat(config.skinColor, 0.52, 0.02);
-  const primaryMat = makeMat(config.primaryColor, 0.68, 0.03);
-  const secondaryMat = makeMat(config.secondaryColor, 0.56, config.outfit === 'worker' ? 0.25 : 0.04);
-  const pantsMat = makeMat(config.pantsColor, 0.78, 0.02);
-  const shoeMat = makeMat(config.shoeColor, 0.5, 0.08);
-  const soleMat = makeMat('#e2e8f0', 0.75, 0.02);
-  const gloveMat = makeMat('#3b414c', 0.72, 0.05);
+  const skinMat = makeMat(config.skinColor, 0.56, 0.02, { envMapIntensity: 0.42 });
+  const primaryMat = makeMat(config.primaryColor, 0.78, 0.02, { envMapIntensity: 0.3 });
+  const secondaryMat = makeMat(
+    config.secondaryColor,
+    0.68,
+    config.outfit === 'worker' ? 0.18 : 0.03,
+    { envMapIntensity: 0.3 },
+  );
+  const pantsMat = makeMat(config.pantsColor, 0.84, 0.02, { envMapIntensity: 0.25 });
+  const shoeMat = makeMat(config.shoeColor, 0.56, 0.06, { envMapIntensity: 0.35 });
+  const soleMat = makeMat('#334155', 0.82, 0.02, { envMapIntensity: 0.25 });
+  const gloveMat = makeMat('#1e293b', 0.78, 0.04, { envMapIntensity: 0.25 });
   const handMat = config.hasGloves ? gloveMat : skinMat;
-  const whiteShirtMat = makeMat('#f1f5f9', 0.66, 0.02);
+  const whiteShirtMat = makeMat('#94a3b8', 0.74, 0.02, { envMapIntensity: 0.28 });
 
   // Soft radial contact shadow flush on ground
   const contactShadow = new THREE.Mesh(
@@ -477,7 +482,7 @@ export function buildCharacterRig(
   spine.position.y = 0.08;
   pelvis.add(spine);
 
-  const torsoMat = config.outfit === 'interviewer' ? makeMat('#334155', 0.62, 0.06) : primaryMat;
+  const torsoMat = primaryMat;
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.235, 0.44, 18), torsoMat);
   torso.scale.set(1.08, 1.0, 0.82);
   torso.position.y = 0.22;
@@ -495,8 +500,8 @@ export function buildCharacterRig(
   // Outfit-specific details
   if (config.outfit === 'worker') {
     // High-vis vertical reflective stripes (front & back!) matching Image 1 Orange & Blue workers
-    const vestStripeMat = makeMat('#dce4ee', 0.28, 0.35);
-    const vestPipingMat = makeMat('#334155', 0.6, 0.1);
+    const vestStripeMat = makeMat('#94a3b8', 0.38, 0.28, { envMapIntensity: 0.38 });
+    const vestPipingMat = makeMat('#1e293b', 0.72, 0.08, { envMapIntensity: 0.28 });
     for (const s of [-1, 1]) {
       const fStripe = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.44, 0.03), vestStripeMat);
       fStripe.position.set(s * 0.125, 0.23, 0.19);
@@ -592,7 +597,7 @@ export function buildCharacterRig(
     spine.add(pocket);
 
     // Hoodie drawstrings
-    const stringMat = makeMat('#f1f5f9', 0.75, 0.0);
+    const stringMat = makeMat('#64748b', 0.8, 0.0, { envMapIntensity: 0.25 });
     for (const s of [-1, 1]) {
       const ds = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 6), stringMat);
       ds.position.set(s * 0.058, 0.34, 0.206);
@@ -629,7 +634,7 @@ export function buildCharacterRig(
 
   // Optional student backpack
   if (config.hasBackpack) {
-    const packMat = makeMat('#2b3444', 0.72, 0.06);
+    const packMat = makeMat('#141c2b', 0.78, 0.05, { envMapIntensity: 0.25 });
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.38, 0.16), packMat);
     pack.position.set(0, 0.23, -0.25);
     pack.castShadow = true;
@@ -641,7 +646,7 @@ export function buildCharacterRig(
     topRound.position.set(0, 0.41, -0.25);
     spine.add(topRound);
 
-    const frontZip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.05), makeMat('#3b4659', 0.66, 0.08));
+    const frontZip = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.05), makeMat('#1e293b', 0.74, 0.06, { envMapIntensity: 0.25 }));
     frontZip.position.set(0, 0.15, -0.34);
     spine.add(frontZip);
 
@@ -846,12 +851,14 @@ export function buildCharacterRig(
   const armR = buildArm(1);
 
   // === HAND & CARRIED PROPS ===
-  const brickOrange = makeBrickMesh('#d97706', 0.28, 0.13, 0.15);
+  const isBlueWorker =
+    config.id === 'worker-blue' || config.handProp === 'brick-blue';
+  const brickOrange = makeBrickMesh('#b45309', 0.28, 0.13, 0.15);
   brickOrange.position.set(0, -0.01, 0.11);
   brickOrange.visible = false;
   armR.hand.add(brickOrange);
 
-  const brickBlue = makeBrickMesh('#2563eb', 0.28, 0.13, 0.15);
+  const brickBlue = makeBrickMesh('#1e3a8a', 0.28, 0.13, 0.15);
   brickBlue.position.set(0, -0.01, 0.11);
   brickBlue.visible = false;
   armR.hand.add(brickBlue);
@@ -859,8 +866,8 @@ export function buildCharacterRig(
   // Chest-cradled carry brick group attached to spine with exact IK grip points
   const carryBrickGroup = new THREE.Group();
   carryBrickGroup.position.set(0, 0.2, 0.4);
-  const cb1 = makeBrickMesh(config.primaryColor === '#2563EB' ? '#2563eb' : '#d97706', 0.34, 0.145, 0.19);
-  const cb2 = makeBrickMesh(config.primaryColor === '#2563EB' ? '#3b82f6' : '#ea580c', 0.34, 0.145, 0.19);
+  const cb1 = makeBrickMesh(isBlueWorker ? '#1e3a8a' : '#b45309', 0.34, 0.145, 0.19);
+  const cb2 = makeBrickMesh(isBlueWorker ? '#1d4ed8' : '#c2410c', 0.34, 0.145, 0.19);
   cb2.position.y = 0.148;
   carryBrickGroup.add(cb1, cb2);
   const carryGripL = new THREE.Object3D();
@@ -874,7 +881,7 @@ export function buildCharacterRig(
   // === ROOT-MOUNTED LEVEL BUILD BRICK (EXACT wall-brick dimensions 0.36 × 0.14 × 0.29) ===
   // Mounted to rig.root so the brick always stays 100% straight, level, and square with wall courses!
   const buildBrick = makeBrickMesh(
-    config.primaryColor === '#2563EB' ? '#2563eb' : '#d97706',
+    isBlueWorker ? '#1e3a8a' : '#b45309',
     0.36,
     0.14,
     0.29,
@@ -1056,9 +1063,9 @@ export function buildCharacterRig(
 
   // Student Books Stack (Blue Hoodie Student)
   const books = new THREE.Group();
-  const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.055), makeMat('#4d7c55', 0.72));
+  const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.055), makeMat('#14532d', 0.76, 0.02, { envMapIntensity: 0.28 }));
   b1.position.set(0, 0, 0);
-  const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.048), makeMat('#d6c6a8', 0.78));
+  const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.048), makeMat('#785334', 0.8, 0.02, { envMapIntensity: 0.28 }));
   b2.position.set(0.01, -0.01, 0.055);
   books.add(b1, b2);
   books.position.set(0.06, 0.04, 0.09);
@@ -1068,9 +1075,9 @@ export function buildCharacterRig(
 
   // Blue Notebook (Purple Hoodie Student)
   const notebook = new THREE.Group();
-  const nb = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.27, 0.036), makeMat('#2563eb', 0.62));
+  const nb = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.27, 0.036), makeMat('#1e3a8a', 0.7, 0.04, { envMapIntensity: 0.3 }));
   notebook.add(nb);
-  const nbPages = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.255, 0.024), makeMat('#f8fafc', 0.85));
+  const nbPages = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.255, 0.024), makeMat('#cbd5e1', 0.88, 0.0, { envMapIntensity: 0.2 }));
   nbPages.position.x = 0.012;
   notebook.add(nbPages);
   notebook.position.set(0.05, 0.04, 0.09);

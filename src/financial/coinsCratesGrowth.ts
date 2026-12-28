@@ -326,9 +326,9 @@ function createOpenTray(color: string, w: number, h: number, d: number): THREE.G
 export function buildWoodenCratesModule(textures: FinancialTextureSet): WoodenCratesController {
   const root = new THREE.Group();
 
-  // Brushed circular metallic pedestal
+  // Brushed circular metallic pedestal positioned cleanly behind the sorting trays (front edge z = +1.07)
   const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.15, 2.32, 0.24, 56),
+    new THREE.CylinderGeometry(1.85, 2.02, 0.24, 56),
     new THREE.MeshStandardMaterial({
       color: '#64748b',
       map: textures.brushedSteel,
@@ -336,46 +336,47 @@ export function buildWoodenCratesModule(textures: FinancialTextureSet): WoodenCr
       roughness: 0.28,
     }),
   );
-  plinth.position.set(-0.3, 0.12, -0.35);
+  plinth.position.set(0.0, 0.12, -0.95);
   plinth.receiveShadow = true;
   plinth.castShadow = true;
   root.add(plinth);
 
   const rimGlow = new THREE.Mesh(
-    new THREE.TorusGeometry(2.22, 0.028, 10, 64),
+    new THREE.TorusGeometry(1.93, 0.028, 10, 64),
     new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
   );
   rimGlow.rotation.x = Math.PI / 2;
-  rimGlow.position.set(-0.3, 0.14, -0.35);
+  rimGlow.position.set(0.0, 0.14, -0.95);
   root.add(rimGlow);
 
-  // 3 Wooden Crates matching spec sheet
+  // 3 Wooden Crates resting flush on pedestal top (y = 0.24) with zero overlap
   const bigCrate = createWoodenCrate(1.38, textures);
-  bigCrate.position.set(-0.98, 0.24 + 0.69, -0.45);
-  bigCrate.rotation.y = 0.28;
+  bigCrate.position.set(-0.68, 0.24 + 0.69, -1.05);
+  bigCrate.rotation.y = 0.26;
   root.add(bigCrate);
 
   const medCrate = createWoodenCrate(0.92, textures);
   const smallCrate = createWoodenCrate(0.68, textures);
   root.add(medCrate, smallCrate);
 
-  // 3 Colored sorting trays lined up in front
+  // 3 Colored sorting trays resting flush on the floor (y = 0.0), cleanly separated from the pedestal!
+  // Pedestal front edge z = +1.07; tray back edge z = 2.06 - 0.43 = +1.63 (0.56-unit open floor gap)
   const trays = [
-    { mesh: createOpenTray('#f59e0b', 1.15, 0.28, 0.85), x: -1.45, z: 1.58, name: 'A' },
-    { mesh: createOpenTray('#2563eb', 1.15, 0.28, 0.85), x: 0.0, z: 1.58, name: 'B' },
-    { mesh: createOpenTray('#10b981', 1.15, 0.28, 0.85), x: 1.45, z: 1.58, name: 'C' },
+    { mesh: createOpenTray('#f59e0b', 1.12, 0.28, 0.86), x: -1.42, z: 2.06, name: 'A' },
+    { mesh: createOpenTray('#2563eb', 1.12, 0.28, 0.86), x: 0.0, z: 2.06, name: 'B' },
+    { mesh: createOpenTray('#10b981', 1.12, 0.28, 0.86), x: 1.42, z: 2.06, name: 'C' },
   ];
   for (const t of trays) {
     t.mesh.position.set(t.x, 0.0, t.z);
     root.add(t.mesh);
   }
 
-  // Labels
+  // Labels aligned with separated pedestal & trays
   const labels = [
-    { badge: createTextBadge(220, 76, 0.72, 0.24, 'Crate L', { border: '#d97706', textColor: '#fef3c7' }), pos: new THREE.Vector3(-0.98, 1.9, -0.45) },
-    { badge: createTextBadge(220, 76, 0.68, 0.22, 'Tray A', { border: '#f59e0b', textColor: '#fef3c7' }), pos: new THREE.Vector3(-1.45, 0.56, 1.58) },
-    { badge: createTextBadge(220, 76, 0.68, 0.22, 'Tray B', { border: '#3b82f6', textColor: '#dbeafe' }), pos: new THREE.Vector3(0, 0.56, 1.58) },
-    { badge: createTextBadge(220, 76, 0.68, 0.22, 'Tray C', { border: '#10b981', textColor: '#d1fae5' }), pos: new THREE.Vector3(1.45, 0.56, 1.58) },
+    { badge: createTextBadge(220, 76, 0.72, 0.24, 'Crate L', { border: '#d97706', textColor: '#fef3c7' }), pos: new THREE.Vector3(-0.68, 1.9, -1.05) },
+    { badge: createTextBadge(220, 76, 0.68, 0.22, 'Tray A', { border: '#f59e0b', textColor: '#fef3c7' }), pos: new THREE.Vector3(-1.42, 0.56, 2.06) },
+    { badge: createTextBadge(220, 76, 0.68, 0.22, 'Tray B', { border: '#3b82f6', textColor: '#dbeafe' }), pos: new THREE.Vector3(0.0, 0.56, 2.06) },
+    { badge: createTextBadge(220, 76, 0.68, 0.22, 'Tray C', { border: '#10b981', textColor: '#d1fae5' }), pos: new THREE.Vector3(1.42, 0.56, 2.06) },
   ];
   for (const l of labels) {
     l.badge.mesh.position.copy(l.pos);
@@ -383,8 +384,33 @@ export function buildWoodenCratesModule(textures: FinancialTextureSet): WoodenCr
     root.add(l.badge.mesh);
   }
 
+  const TRAY_FLOOR_TOP = 0.065;
+  const MED_START = new THREE.Vector3(0.86, 0.24 + 0.46, -0.98);
+  const MED_END = new THREE.Vector3(0.0, TRAY_FLOOR_TOP + (0.92 * 0.68) * 0.5, 2.06);
+  const SMALL_START = new THREE.Vector3(0.12, 0.24 + 0.34, -0.1);
+  const SMALL_END = new THREE.Vector3(1.42, TRAY_FLOOR_TOP + (0.68 * 0.78) * 0.5, 2.06);
+
   let grouped = false;
-  let lerp = 0;
+  let progress = 0;
+
+  // Parabolic lift clearing pedestal edge & tray rims + damped landing bounce physics
+  const evalCrateMotion = (t: number, arcPeak: number) => {
+    const c = THREE.MathUtils.clamp(t, 0, 1);
+    // Horizontal smoothstep
+    const horiz = c * c * (3 - 2 * c);
+    // High parabolic vault peaking mid-flight so crate clears tray rims cleanly
+    const vault = Math.sin(c * Math.PI) * arcPeak;
+    // Subtle damped landing bounce strictly above floor near t=1 (when dropping into tray) or t=0 (pedestal)
+    let bounce = 0;
+    if (c > 0.84 && c < 1.0) {
+      const b = (c - 0.84) / 0.16;
+      bounce = Math.abs(Math.sin(b * Math.PI * 2)) * 0.06 * (1 - b);
+    } else if (c > 0.0 && c < 0.16) {
+      const b = 1 - c / 0.16;
+      bounce = Math.abs(Math.sin(b * Math.PI * 2)) * 0.05 * (1 - b);
+    }
+    return { horiz, verticalLift: vault + bounce, tilt: Math.sin(c * Math.PI * 2) * 0.14 };
+  };
 
   return {
     root,
@@ -395,25 +421,32 @@ export function buildWoodenCratesModule(textures: FinancialTextureSet): WoodenCr
       for (const l of labels) l.badge.mesh.visible = show;
     },
     update: (dt) => {
-      lerp += ((grouped ? 1 : 0) - lerp) * Math.min(1, dt * 6.5);
-      const lift = Math.sin(lerp * Math.PI) * 0.28;
-      // Medium crate glides cleanly straight over the front rim into Tray B
-      medCrate.position.set(
-        THREE.MathUtils.lerp(0.68, 0.0, lerp),
-        THREE.MathUtils.lerp(0.24 + 0.46, 0.07 + 0.33, lerp) + lift,
-        THREE.MathUtils.lerp(-0.42, 1.58, lerp),
-      );
-      medCrate.rotation.y = THREE.MathUtils.lerp(-0.26, 0.0, lerp);
-      medCrate.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.72, lerp));
+      const target = grouped ? 1 : 0;
+      const step = dt * 1.15;
+      if (progress < target) progress = Math.min(target, progress + step);
+      else if (progress > target) progress = Math.max(target, progress - step);
 
-      // Small crate glides smoothly straight over the rim into Tray C
-      smallCrate.position.set(
-        THREE.MathUtils.lerp(-0.18, 1.45, lerp),
-        THREE.MathUtils.lerp(0.24 + 0.34, 0.07 + 0.26, lerp) + lift,
-        THREE.MathUtils.lerp(0.45, 1.58, lerp),
+      const mMotion = evalCrateMotion(progress, 1.18);
+      medCrate.position.set(
+        THREE.MathUtils.lerp(MED_START.x, MED_END.x, mMotion.horiz),
+        THREE.MathUtils.lerp(MED_START.y, MED_END.y, mMotion.horiz) + mMotion.verticalLift,
+        THREE.MathUtils.lerp(MED_START.z, MED_END.z, mMotion.horiz),
       );
-      smallCrate.rotation.y = THREE.MathUtils.lerp(0.42, 0.0, lerp);
-      smallCrate.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.78, lerp));
+      medCrate.rotation.y = THREE.MathUtils.lerp(-0.24, 0.0, mMotion.horiz);
+      medCrate.rotation.x = mMotion.tilt;
+      medCrate.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.68, mMotion.horiz));
+
+      // Slightly staggered timing so crates move independently with clear physics separation
+      const smallProg = THREE.MathUtils.clamp((progress - 0.12) / 0.88, 0, 1);
+      const sMotion = evalCrateMotion(smallProg, 1.05);
+      smallCrate.position.set(
+        THREE.MathUtils.lerp(SMALL_START.x, SMALL_END.x, sMotion.horiz),
+        THREE.MathUtils.lerp(SMALL_START.y, SMALL_END.y, sMotion.horiz) + sMotion.verticalLift,
+        THREE.MathUtils.lerp(SMALL_START.z, SMALL_END.z, sMotion.horiz),
+      );
+      smallCrate.rotation.y = THREE.MathUtils.lerp(0.42, 0.0, sMotion.horiz);
+      smallCrate.rotation.z = -sMotion.tilt * 0.8;
+      smallCrate.scale.setScalar(THREE.MathUtils.lerp(1.0, 0.78, sMotion.horiz));
     },
   };
 }

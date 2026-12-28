@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   TrainFront,
   Users,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AssetSpecView } from './components/AssetSpecView';
@@ -35,15 +36,45 @@ import {
 } from './types/character';
 import { AppSection } from './types/transport';
 
-const STORAGE_KEY = 'modular-character-lab-v1';
+const STORAGE_KEY = 'modular-character-lab-v2';
+const LEGACY_STORAGE_KEY = 'modular-character-lab-v1';
+
+const REF_SHEETS: Record<AppSection, { title: string; url: string }> = {
+  'character-lab': {
+    title: 'Modular Construction Character Asset Library — Reference Sheet',
+    url: '/assets/aistudio/Modular_Construction_Character_Asset_Library-1_71a01456.png',
+  },
+  'transport-pack': {
+    title: 'Transportation Asset Specification Sheet — Reference Sheet',
+    url: '/assets/aistudio/Transportation_Asset_Specification_Sheet-2_f47082b7.png',
+  },
+  'asset-spec': {
+    title: 'Reusable 3D Asset Specification — Reference Sheet',
+    url: '/assets/aistudio/Patternify_Lab__Reusable_3D_Asset_Specification-3_2444b03c.png',
+  },
+  'financial-lab': {
+    title: 'Financial & Mathematical Asset Library — Reference Sheet',
+    url: '/assets/aistudio/Patternify_Lab_Financial_Asset_Library-4_0f0e3a34.png',
+  },
+};
 
 function loadSavedCharacters(): CharacterConfig[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_CHARACTERS;
-    const parsed = JSON.parse(raw) as CharacterConfig[];
-    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_CHARACTERS;
-    return parsed;
+    if (raw) {
+      const parsed = JSON.parse(raw) as CharacterConfig[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+    // Migrate only user-created custom characters from v1 so built-in defaults receive the new deep palette
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as CharacterConfig[];
+      if (Array.isArray(parsed)) {
+        const customs = parsed.filter((c) => c.isCustom);
+        if (customs.length > 0) return [...DEFAULT_CHARACTERS, ...customs];
+      }
+    }
+    return DEFAULT_CHARACTERS;
   } catch {
     return DEFAULT_CHARACTERS;
   }
@@ -66,9 +97,9 @@ export default function App() {
   const [dockOpen, setDockOpen] = useState(true);
   const [contextLost, setContextLost] = useState(false);
 
-  // Asset Specification utility drawer/modal controls (hosted cleanly in left sidebar footer)
+  // Sidebar footer utility controls (Ref Sheet works across all 4 sessions)
   const [assetPaletteOpen, setAssetPaletteOpen] = useState(false);
-  const [assetRefSheetOpen, setAssetRefSheetOpen] = useState(false);
+  const [refSheetOpen, setRefSheetOpen] = useState(false);
 
   // Designer drawer state
   const [designerOpen, setDesignerOpen] = useState(false);
@@ -386,24 +417,24 @@ export default function App() {
           </div>
 
           <div className="mt-auto border-t border-slate-800/80">
-            {section === 'asset-spec' && (
-              <div className="p-2.5 flex flex-col gap-1.5 border-b border-slate-800/80">
-                <button
-                  type="button"
-                  onClick={() => setAssetRefSheetOpen((v) => !v)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
-                    assetRefSheetOpen
-                      ? 'bg-amber-500 text-slate-950 font-semibold'
-                      : 'bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white border border-slate-800'
+            <div className="p-2.5 flex flex-col gap-1.5 border-b border-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setRefSheetOpen((v) => !v)}
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${
+                  refSheetOpen
+                    ? 'bg-amber-500 text-slate-950 font-semibold'
+                    : 'bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white border border-slate-800'
+                }`}
+              >
+                <Image
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    refSheetOpen ? 'text-slate-950' : 'text-amber-400'
                   }`}
-                >
-                  <Image
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      assetRefSheetOpen ? 'text-slate-950' : 'text-amber-400'
-                    }`}
-                  />
-                  Ref Sheet
-                </button>
+                />
+                Ref Sheet
+              </button>
+              {section === 'asset-spec' && (
                 <button
                   type="button"
                   onClick={() => setAssetPaletteOpen((v) => !v)}
@@ -420,8 +451,8 @@ export default function App() {
                   )}
                   Palette
                 </button>
-              </div>
-            )}
+              )}
+            </div>
             <div className="px-4 py-3 text-[10px] text-slate-500">
               Sessions are fully isolated.
             </div>
@@ -449,8 +480,8 @@ export default function App() {
           sidebarClosed={!sidebarOpen}
           paletteOpen={assetPaletteOpen}
           onClosePalette={() => setAssetPaletteOpen(false)}
-          showRefSheet={assetRefSheetOpen}
-          onCloseRefSheet={() => setAssetRefSheetOpen(false)}
+          showRefSheet={false}
+          onCloseRefSheet={() => setRefSheetOpen(false)}
         />
       ) : section === 'financial-lab' ? (
         <FinancialLabView sidebarClosed={!sidebarOpen} />
@@ -736,6 +767,39 @@ export default function App() {
           </div>
         </div>
       </div>
+        </div>
+      )}
+
+      {/* Unified Reference Sheet Modal for Active Session */}
+      {refSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-6"
+          style={{ backgroundColor: 'rgba(2, 6, 23, 0.88)' }}
+          onClick={() => setRefSheetOpen(false)}
+        >
+          <div
+            className="relative max-w-5xl w-full bg-[#0b1220] border border-slate-700 rounded-xl overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800">
+              <span className="text-xs font-semibold text-amber-400 uppercase tracking-wide">
+                {REF_SHEETS[section].title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRefSheetOpen(false)}
+                className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                aria-label="Close reference sheet"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={REF_SHEETS[section].url}
+              alt={REF_SHEETS[section].title}
+              className="w-full h-auto max-h-[82vh] object-contain bg-slate-950"
+            />
+          </div>
         </div>
       )}
     </div>

@@ -45,9 +45,9 @@ const CAMERA_PRESETS: Record<
     side: { pos: [5.6, 1.6, 0.2], target: [0, 0.95, 0] },
   },
   crates: {
-    iso: { pos: [3.4, 2.8, 5.4], target: [0, 0.85, 0.35] },
-    front: { pos: [0, 1.6, 6.2], target: [0, 0.8, 0.35] },
-    side: { pos: [5.8, 1.65, 0.45], target: [0, 0.8, 0.35] },
+    iso: { pos: [4.2, 3.25, 6.4], target: [0, 0.78, 0.45] },
+    front: { pos: [0, 1.9, 7.2], target: [0, 0.75, 0.45] },
+    side: { pos: [6.8, 1.95, 0.45], target: [0, 0.75, 0.45] },
   },
   growth: {
     iso: { pos: [3.2, 2.6, 7.6], target: [0, 1.25, 0] },

@@ -59,40 +59,40 @@ const MOOD_PRESETS: Record<
   studio: {
     bg: '#1c2638',
     fogDensity: 0.022,
-    hemiSky: '#c7d9f5',
-    hemiGround: '#3b4252',
-    hemiIntensity: 1.05,
+    hemiSky: '#a8c2e8',
+    hemiGround: '#242b38',
+    hemiIntensity: 0.72,
     keyColor: '#fff0d8',
-    keyIntensity: 2.35,
-    rimColor: '#93c5fd',
-    rimIntensity: 0.95,
-    exposure: 1.08,
+    keyIntensity: 2.1,
+    rimColor: '#60a5fa',
+    rimIntensity: 0.75,
+    exposure: 0.94,
     groundTint: '#1f293b',
   },
   daylight: {
-    bg: '#cfe0f2',
+    bg: '#b8cee3',
     fogDensity: 0.017,
-    hemiSky: '#e8f3ff',
-    hemiGround: '#8c8376',
-    hemiIntensity: 1.25,
-    keyColor: '#fff6e0',
-    keyIntensity: 2.4,
-    rimColor: '#b7d7ff',
-    rimIntensity: 0.55,
-    exposure: 1.04,
-    groundTint: '#9aa8b8',
+    hemiSky: '#d4e6fa',
+    hemiGround: '#665f55',
+    hemiIntensity: 0.92,
+    keyColor: '#fff3d6',
+    keyIntensity: 2.15,
+    rimColor: '#93c5fd',
+    rimIntensity: 0.45,
+    exposure: 0.9,
+    groundTint: '#7f8ea0',
   },
   dusk: {
     bg: '#101826',
     fogDensity: 0.025,
-    hemiSky: '#6a85b6',
-    hemiGround: '#2c221e',
-    hemiIntensity: 0.72,
+    hemiSky: '#5872a3',
+    hemiGround: '#1e1613',
+    hemiIntensity: 0.56,
     keyColor: '#ffcf8f',
-    keyIntensity: 2.55,
-    rimColor: '#60a5fa',
-    rimIntensity: 1.25,
-    exposure: 1.1,
+    keyIntensity: 2.2,
+    rimColor: '#3b82f6',
+    rimIntensity: 1.0,
+    exposure: 0.96,
     groundTint: '#121a28',
   },
 };
@@ -171,9 +171,10 @@ export class CharacterLabScene {
     this.fog = new THREE.FogExp2(MOOD_PRESETS.studio.bg, MOOD_PRESETS.studio.fogDensity);
     this.scene.fog = this.fog;
 
-    // Studio IBL reflections via RoomEnvironment
+    // Studio IBL reflections via RoomEnvironment (tempered so dark fabrics stay rich)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
 
     // Camera

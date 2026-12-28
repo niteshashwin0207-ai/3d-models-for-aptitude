@@ -201,6 +201,7 @@ function makeMaterials(textures: TransportTextures) {
       bumpScale: 0.035,
       roughness: 0.72,
       metalness: 0.03,
+      side: THREE.DoubleSide,
     }),
     boatTrimWood: new THREE.MeshStandardMaterial({
       color: '#5C3A21',
@@ -212,6 +213,7 @@ function makeMaterials(textures: TransportTextures) {
       map: textures.woodPlanks,
       roughness: 0.74,
       metalness: 0.02,
+      side: THREE.DoubleSide,
     }),
     boatCabinWhite: new THREE.MeshPhysicalMaterial({
       color: '#F8FAFC',
@@ -1307,70 +1309,91 @@ function buildSharpBoatHull(m: ReturnType<typeof makeMaterials>): THREE.Group {
   hullMesh.receiveShadow = true;
   hullGroup.add(hullMesh);
 
-  // Flat wooden stern transom closing u = 0 cleanly
+  // Flat wooden stern transom sealing u = 0 completely into the hull shell
   const transomShape = new THREE.Shape();
   for (let iv = 0; iv <= vSteps; iv++) {
     const [x, y] = evalHullPoint(0, iv / vSteps, 1);
-    if (iv === 0) transomShape.moveTo(x, y);
-    else transomShape.lineTo(x, y);
+    if (iv === 0) transomShape.moveTo(x * 1.01, y);
+    else transomShape.lineTo(x * 1.01, y);
   }
   for (let iv = vSteps; iv >= 0; iv--) {
     const [x, y] = evalHullPoint(0, iv / vSteps, -1);
-    transomShape.lineTo(x, y);
+    transomShape.lineTo(x * 1.01, y);
   }
   transomShape.closePath();
-  const transomGeo = new THREE.ExtrudeGeometry(transomShape, { depth: 0.08, bevelEnabled: false });
+  const transomGeo = new THREE.ExtrudeGeometry(transomShape, { depth: 0.16, bevelEnabled: false });
   const transom = new THREE.Mesh(transomGeo, m.boatHullWood);
-  transom.position.z = -1.92;
+  transom.position.z = -1.91;
   hullGroup.add(transom);
 
-  // Planked wooden top deck sealing the interior hull flush inside gunwales
+  // Planked wooden top deck computed from the EXACT hull cross-section at y = 0.62
+  // Inset slightly inside the hull skin so the deck never pokes through OR leaves a water gap!
+  const deckY = 0.62;
+  const evalDeckPoint = (u: number, side: number): [number, number] => {
+    const ySheer = 0.72 + Math.pow(u, 2.1) * 0.22;
+    const yKeel = -0.18 + Math.pow(u, 2.4) * 0.08;
+    const vDeck = THREE.MathUtils.clamp((deckY - yKeel) / Math.max(0.01, ySheer - yKeel), 0.12, 0.99);
+    const [x, , z] = evalHullPoint(u, vDeck, side);
+    const insetX = u < 0.96 ? 0.965 : 0.85;
+    const insetZ = u > 0.85 ? z - (u - 0.85) * 0.12 : z;
+    return [x * insetX, insetZ];
+  };
   const deckShape = new THREE.Shape();
   for (let iu = 0; iu <= uSteps; iu++) {
-    const [x, , z] = evalHullPoint(iu / uSteps, 0.88, 1);
+    const [x, z] = evalDeckPoint(iu / uSteps, 1);
     if (iu === 0) deckShape.moveTo(x, -z);
     else deckShape.lineTo(x, -z);
   }
   for (let iu = uSteps; iu >= 0; iu--) {
-    const [x, , z] = evalHullPoint(iu / uSteps, 0.88, -1);
+    const [x, z] = evalDeckPoint(iu / uSteps, -1);
     deckShape.lineTo(x, -z);
   }
   deckShape.closePath();
-  const deckGeo = new THREE.ShapeGeometry(deckShape);
+  const deckGeo = new THREE.ExtrudeGeometry(deckShape, { depth: 0.05, bevelEnabled: false });
   deckGeo.rotateX(-Math.PI / 2);
   const deck = new THREE.Mesh(deckGeo, m.boatDeckWood);
-  deck.position.y = 0.62;
+  deck.position.y = deckY - 0.04;
   deck.receiveShadow = true;
   hullGroup.add(deck);
 
-  // Crisp thick gunwale cap rail tracing both curved sides to the razor-sharp bow tip!
+  // Inner sheer lining tucked strictly beneath the foredeck so bow interior is completely opaque & watertight
+  const bowLiner = new THREE.Mesh(
+    new THREE.ConeGeometry(0.26, 0.58, 12),
+    m.boatHullWood,
+  );
+  bowLiner.scale.set(0.55, 0.85, 0.35);
+  bowLiner.rotation.x = Math.PI / 2;
+  bowLiner.position.set(0, 0.52, 1.66);
+  hullGroup.add(bowLiner);
+
+  // Crisp thick gunwale cap rail seated FLUSH on both curved sheer edges (no gap to hull!)
   for (const side of [-1, 1]) {
     const pts: THREE.Vector3[] = [];
     for (let iu = 0; iu <= uSteps; iu++) {
       const [x, y, z] = evalHullPoint(iu / uSteps, 1.0, side);
-      pts.push(new THREE.Vector3(x, y + 0.02, z));
+      pts.push(new THREE.Vector3(x * 0.995, y + 0.005, z));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.055, 8, false), m.boatTrimWood);
+    const rail = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.06, 8, false), m.boatTrimWood);
     hullGroup.add(rail);
 
-    // Lower rubbing strake molding along sheer line
+    // Lower rubbing strake molding hugging the sheer line tightly
     const strakePts: THREE.Vector3[] = [];
     for (let iu = 0; iu <= uSteps; iu++) {
-      const [x, y, z] = evalHullPoint(iu / uSteps, 0.82, side);
-      strakePts.push(new THREE.Vector3(x * 1.02, y, z));
+      const [x, y, z] = evalHullPoint(iu / uSteps, 0.84, side);
+      strakePts.push(new THREE.Vector3(x * 1.008, y, z));
     }
     const strakeCurve = new THREE.CatmullRomCurve3(strakePts);
     const strake = new THREE.Mesh(
-      new THREE.TubeGeometry(strakeCurve, 22, 0.028, 6, false),
+      new THREE.TubeGeometry(strakeCurve, 24, 0.028, 6, false),
       m.boatTrimWood,
     );
     hullGroup.add(strake);
   }
 
-  // Sharp wooden bow stem vertical cap bar highlighting the sharp corner bow tip!
-  const bowStem = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.12, 0.08), m.boatTrimWood);
-  bowStem.position.set(0, 0.42, 1.97);
+  // Solid wooden bow stem vertical cap bar sealing the razor-sharp bow tip seam!
+  const bowStem = new THREE.Mesh(new THREE.BoxGeometry(0.088, 1.15, 0.11), m.boatTrimWood);
+  bowStem.position.set(0, 0.42, 1.95);
   bowStem.rotation.x = 0.42;
   hullGroup.add(bowStem);
 
@@ -1419,13 +1442,13 @@ export function buildBoatRiverSystem(textures: TransportTextures): BoatSystemBun
   cabinBody.position.y = 0.46;
   cabin.add(cabinBody);
 
-  // Overhanging crisp white flat cabin roof
-  const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.1, 1.54), m.boatCabinWhite);
-  cabinRoof.position.y = 0.95;
-  cabin.add(cabinRoof);
-  const roofRim = new THREE.Mesh(new THREE.BoxGeometry(1.33, 0.04, 1.57), m.boatTrimWood);
-  roofRim.position.y = 0.98;
+  // Overhanging crisp white flat cabin roof with trim molding strictly below top face (zero z-fighting!)
+  const roofRim = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.055, 1.58), m.boatTrimWood);
+  roofRim.position.y = 0.935;
   cabin.add(roofRim);
+  const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.54), m.boatCabinWhite);
+  cabinRoof.position.y = 1.0;
+  cabin.add(cabinRoof);
 
   // Recessed dark bridge windows (front twin, side panes, rear pane)
   for (const sx of [-0.28, 0.28]) {

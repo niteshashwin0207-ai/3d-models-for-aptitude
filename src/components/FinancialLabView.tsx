@@ -7,7 +7,6 @@ import {
   ChevronUp,
   Coins,
   Factory,
-  Image,
   Minus,
   PanelRightClose,
   PanelRightOpen,
@@ -19,7 +18,6 @@ import {
   TrendingDown,
   TrendingUp,
   Users,
-  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GrowthEasingMode } from '../financial/coinsCratesGrowth';
@@ -46,8 +44,6 @@ const FINANCIAL_ICONS: Record<FinancialAssetId, typeof Coins> = {
   ages: CalendarClock,
 };
 
-const REF_SHEET_URL = '/assets/aistudio/Patternify_Lab_Financial_Asset_Library-4_0f0e3a34.png';
-
 export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: boolean }) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<FinancialScene | null>(null);
@@ -56,7 +52,6 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
   const [view, setView] = useState<FinancialViewId>('iso');
   const [dockOpen, setDockOpen] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [showRefSheet, setShowRefSheet] = useState(false);
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
 
   // Module 1: Coins
@@ -183,17 +178,8 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
         </p>
       </header>
 
-      {/* Top-Right Compact Triggers */}
+      {/* Top-Right Compact Trigger */}
       <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowRefSheet(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-100 text-xs font-medium border border-slate-700/80 hover:bg-slate-800 transition-colors cursor-pointer"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.9)' }}
-        >
-          <Image className="w-3.5 h-3.5 text-amber-400" />
-          Ref Sheet
-        </button>
         <button
           type="button"
           onClick={() => setPaletteOpen((p) => !p)}
@@ -245,39 +231,6 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
             ))}
           </div>
         </aside>
-      )}
-
-      {/* Toggleable Reference Sheet Modal */}
-      {showRefSheet && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6"
-          style={{ backgroundColor: 'rgba(2, 6, 23, 0.88)' }}
-          onClick={() => setShowRefSheet(false)}
-        >
-          <div
-            className="relative max-w-5xl w-full bg-slate-950 border border-slate-700 rounded-xl overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800">
-              <span className="text-xs font-semibold text-white">
-                Financial &amp; Mathematical Asset Library — Reference Sheet
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowRefSheet(false)}
-                className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
-                aria-label="Close reference sheet"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <img
-              src={REF_SHEET_URL}
-              alt="Financial and Mathematical Asset Library Reference Sheet"
-              className="w-full h-auto max-h-[82vh] object-contain bg-slate-950"
-            />
-          </div>
-        </div>
       )}
 
       {/* Collapsible Unified Bottom Control Dock */}
