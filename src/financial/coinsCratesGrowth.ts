@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import {
+  CoinDetailResources,
+  createCoinDetailResources,
+  createDetailedGoldCoin,
+} from '../assetSpec/secondaryAssets';
 import { createTextBadge, FinancialTextureSet } from './financialTextures';
 
 export interface GoldCoinsController {
@@ -10,51 +15,32 @@ export interface GoldCoinsController {
 }
 
 function createRupeeCoinMesh(
+  coinRes: CoinDetailResources,
+  rupeeFaceMat: THREE.MeshPhysicalMaterial,
   radius: number,
   thickness: number,
-  textures: FinancialTextureSet,
+  heroDetail = false,
 ): THREE.Group {
-  const g = new THREE.Group();
-  const faceMat = new THREE.MeshPhysicalMaterial({
-    color: '#ffcf54',
-    map: textures.rupeeFace,
-    bumpMap: textures.rupeeBump,
-    bumpScale: 0.025,
-    metalness: 0.92,
-    roughness: 0.22,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.14,
+  return createDetailedGoldCoin(coinRes, radius, thickness, {
+    heroDetail,
+    customFaceMat: rupeeFaceMat,
   });
-  const rimMat = new THREE.MeshPhysicalMaterial({
-    color: '#d9951a',
-    metalness: 0.94,
-    roughness: 0.28,
-    clearcoat: 0.45,
-  });
-
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, thickness, 40),
-    [rimMat, faceMat, faceMat],
-  );
-  body.castShadow = true;
-  body.receiveShadow = true;
-  g.add(body);
-
-  // Raised milled chamfer rings on both edges
-  for (const sy of [-1, 1]) {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(radius - 0.012, thickness * 0.18, 8, 40),
-      rimMat,
-    );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = sy * (thickness * 0.42);
-    g.add(ring);
-  }
-  return g;
 }
 
 export function buildGoldCoinsModule(textures: FinancialTextureSet): GoldCoinsController {
   const root = new THREE.Group();
+  // Reuse exact detailed milled-edge gold coin resources from Asset Spec!
+  const coinRes = createCoinDetailResources();
+  const rupeeFaceMat = new THREE.MeshPhysicalMaterial({
+    color: '#ffcf54',
+    map: textures.rupeeFace,
+    bumpMap: textures.rupeeBump,
+    bumpScale: 0.042,
+    metalness: 0.92,
+    roughness: 0.21,
+    clearcoat: 0.62,
+    clearcoatRoughness: 0.12,
+  });
 
   // Sleek gunmetal circular pedestal with glowing cyan-blue rim ring
   const baseMat = new THREE.MeshStandardMaterial({
@@ -90,8 +76,8 @@ export function buildGoldCoinsModule(textures: FinancialTextureSet): GoldCoinsCo
   glowTop.position.y = 0.224;
   root.add(glowTop);
 
-  // Foreground tilted hero ₹ coin
-  const heroCoin = createRupeeCoinMesh(0.76, 0.16, textures);
+  // Foreground tilted hero ₹ coin (full hero milled reeding + inner bead ring & dots!)
+  const heroCoin = createRupeeCoinMesh(coinRes, rupeeFaceMat, 0.76, 0.18, true);
   heroCoin.rotation.x = Math.PI / 2 - 0.12;
   heroCoin.rotation.z = -0.18;
   heroCoin.position.set(-0.22, 0.94, 0.92);
@@ -120,7 +106,7 @@ export function buildGoldCoinsModule(textures: FinancialTextureSet): GoldCoinsCo
     sg.position.set(gatheredX[s], 0.22, gatheredZ[s]);
     const list: THREE.Group[] = [];
     for (let i = 0; i < MAX_COINS; i++) {
-      const c = createRupeeCoinMesh(COIN_R, COIN_T, textures);
+      const c = createRupeeCoinMesh(coinRes, rupeeFaceMat, COIN_R, COIN_T, false);
       c.position.y = COIN_T * 0.5 + i * (COIN_T + 0.004);
       c.rotation.y = 0;
       sg.add(c);
@@ -436,12 +422,20 @@ export function buildWoodenCratesModule(textures: FinancialTextureSet): WoodenCr
 // MODULE 3: GROWTH / PROFIT & LOSS BARS
 // ============================================================
 
+export type GrowthEasingMode = 'bounce' | 'smooth' | 'step' | 'instant';
+
 export interface GrowthLossController {
   root: THREE.Group;
   triggerGrowthAnim: () => void;
   triggerDeclineAnim: () => void;
+  triggerBarAnim: (side: 'growth' | 'decline', idx: number) => void;
+  setBarConfig: (side: 'growth' | 'decline', idx: number, value: number, pct?: number) => void;
+  setMaxScale: (maxVal: number) => void;
+  setSpeed: (speed: number) => void;
+  setEasing: (mode: GrowthEasingMode) => void;
   setCompareMode: (compare: boolean) => void;
   setShowPercent: (show: boolean) => void;
+  resetDefaults: () => void;
   update: (dt: number) => void;
 }
 
@@ -617,11 +611,12 @@ export function buildGrowthLossModule(textures: FinancialTextureSet): GrowthLoss
   }
 
   // Luminous progressive-drawing curved upward & downward arrows
+  // Pulled cleanly FORWARD in Z (z = 0.56 > bar front face 0.24) so traces NEVER clip or overlap bars!
   const upArrow = makeCurvedGlowArrow(
     [
-      new THREE.Vector3(-2.62, 1.38, 0.2),
-      new THREE.Vector3(-1.75, 1.85, 0.2),
-      new THREE.Vector3(-0.78, 2.75, 0.2),
+      new THREE.Vector3(-2.62, 1.48, 0.58),
+      new THREE.Vector3(-1.75, 1.98, 0.58),
+      new THREE.Vector3(-0.78, 2.86, 0.58),
     ],
     '#34d399',
     new THREE.Vector3(0.75, 0.85, 0),
@@ -630,35 +625,82 @@ export function buildGrowthLossModule(textures: FinancialTextureSet): GrowthLoss
 
   const downArrow = makeCurvedGlowArrow(
     [
-      new THREE.Vector3(0.68, 2.58, 0.2),
-      new THREE.Vector3(1.65, 2.18, 0.2),
-      new THREE.Vector3(2.58, 1.38, 0.2),
+      new THREE.Vector3(0.68, 2.68, 0.58),
+      new THREE.Vector3(1.65, 2.28, 0.58),
+      new THREE.Vector3(2.58, 1.48, 0.58),
     ],
     '#f87171',
     new THREE.Vector3(0.75, -0.82, 0),
   );
   root.add(downArrow.group);
 
-  let growthProg = 1;
-  let declineProg = 1;
+  const defaultGValues = [72, 118, 166, 224];
+  const defaultDValues = [196, 150, 104, 58];
+  const defaultGPcts = [12, 28, 46, 68];
+  const defaultDPcts = [0, -23, -47, -70];
+  let gValues = [...defaultGValues];
+  let dValues = [...defaultDValues];
+  let maxScale = 240;
+  let animSpeed = 1.0;
+  let easingMode: GrowthEasingMode = 'bounce';
+
+  let gBarProg = [1, 1, 1, 1];
+  let dBarProg = [1, 1, 1, 1];
+  let growthArrowProg = 1;
+  let declineArrowProg = 1;
   let compareMode = false;
   let showPercent = true;
   let elapsed = 0;
 
-  // Smooth elastic overshoot settle curve
-  const easeOutBack = (t: number) => {
+  // Individual selectable easing curves
+  const evalEase = (t: number) => {
+    const c = THREE.MathUtils.clamp(t, 0, 1);
+    if (easingMode === 'instant') return 1;
+    if (easingMode === 'step') return Math.ceil(c * 5) / 5;
+    if (easingMode === 'smooth') return 1 - Math.pow(1 - c, 3);
     const c1 = 1.45;
     const c3 = c1 + 1;
-    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
   };
 
   return {
     root,
     triggerGrowthAnim: () => {
-      growthProg = 0;
+      gBarProg = [-0.0, -0.18, -0.36, -0.54];
+      growthArrowProg = 0;
     },
     triggerDeclineAnim: () => {
-      declineProg = 0;
+      dBarProg = [-0.0, -0.18, -0.36, -0.54];
+      declineArrowProg = 0;
+    },
+    triggerBarAnim: (side, idx) => {
+      const i = Math.max(0, Math.min(3, idx));
+      if (side === 'growth') gBarProg[i] = 0;
+      else dBarProg[i] = 0;
+    },
+    setBarConfig: (side, idx, value, pct) => {
+      const i = Math.max(0, Math.min(3, idx));
+      const clampedVal = Math.max(5, value);
+      if (side === 'growth') {
+        gValues[i] = clampedVal;
+        if (pct !== undefined) gPctVals[i] = pct;
+        gBarProg[i] = 0.05;
+        lastGPct[i] = -999;
+      } else {
+        dValues[i] = clampedVal;
+        if (pct !== undefined) dPctVals[i] = pct;
+        dBarProg[i] = 0.05;
+        lastDPct[i] = -999;
+      }
+    },
+    setMaxScale: (maxVal) => {
+      maxScale = Math.max(50, Math.min(10000, maxVal || 240));
+    },
+    setSpeed: (s) => {
+      animSpeed = THREE.MathUtils.clamp(s, 0.2, 4.0);
+    },
+    setEasing: (mode) => {
+      easingMode = mode;
     },
     setCompareMode: (c) => {
       compareMode = c;
@@ -668,46 +710,70 @@ export function buildGrowthLossModule(textures: FinancialTextureSet): GrowthLoss
       for (const b of growthBadges) b.mesh.visible = show;
       for (const b of declineBadges) b.mesh.visible = show;
     },
+    resetDefaults: () => {
+      gValues = [...defaultGValues];
+      dValues = [...defaultDValues];
+      for (let i = 0; i < 4; i++) {
+        gPctVals[i] = defaultGPcts[i];
+        dPctVals[i] = defaultDPcts[i];
+        lastGPct[i] = -999;
+        lastDPct[i] = -999;
+      }
+      maxScale = 240;
+      animSpeed = 1.0;
+      easingMode = 'bounce';
+      gBarProg = [0, -0.15, -0.3, -0.45];
+      dBarProg = [0, -0.15, -0.3, -0.45];
+      growthArrowProg = 0;
+      declineArrowProg = 0;
+    },
     update: (dt) => {
       elapsed += dt;
-      if (growthProg < 1) growthProg = Math.min(1, growthProg + dt * 0.65);
-      if (declineProg < 1) declineProg = Math.min(1, declineProg + dt * 0.65);
+      const step = dt * 1.1 * animSpeed;
+      if (growthArrowProg < 1) growthArrowProg = Math.min(1, growthArrowProg + dt * 0.72 * animSpeed);
+      if (declineArrowProg < 1) declineArrowProg = Math.min(1, declineArrowProg + dt * 0.72 * animSpeed);
 
       for (let i = 0; i < 4; i++) {
-        const gLocal = THREE.MathUtils.clamp((growthProg - i * 0.13) / 0.56, 0.04, 1);
-        const gEase = growthProg < 1 ? Math.max(0.04, easeOutBack(gLocal)) : 1;
-        const gTarget = compareMode ? [1.2, 1.2, 2.0, 2.0][i] : gTargets[i];
-        const gh = gTarget * gEase;
+        if (gBarProg[i] < 1) gBarProg[i] = Math.min(1, gBarProg[i] + step);
+        const gLocal = THREE.MathUtils.clamp(gBarProg[i], 0.04, 1);
+        const gEase = gBarProg[i] < 1 ? Math.max(0.04, evalEase(gLocal)) : 1;
+        const gNorm = compareMode
+          ? [0.5, 0.5, 0.84, 0.84][i]
+          : THREE.MathUtils.clamp(gValues[i] / maxScale, 0.06, 1.08);
+        const gh = gNorm * 2.4 * gEase;
         growthBars[i].scale.y = gh;
         growthBars[i].position.y = 0.16 + gh / 2;
         growthCaps[i].position.y = 0.16 + gh;
-        growthBadges[i].mesh.position.y = 0.16 + gh + 0.24;
+        growthBadges[i].mesh.position.set(growthBars[i].position.x, 0.16 + gh + 0.24, 0.34);
         growthBadges[i].mesh.visible = showPercent;
         const gVal = Math.round(gPctVals[i] * THREE.MathUtils.clamp(gLocal, 0, 1));
         if (gVal !== lastGPct[i]) {
           lastGPct[i] = gVal;
-          growthBadges[i].update(`+${gVal}%`);
+          growthBadges[i].update(gVal >= 0 ? `+${gVal}%` : `${gVal}%`);
         }
 
-        const dLocal = THREE.MathUtils.clamp((declineProg - i * 0.13) / 0.56, 0.04, 1);
-        const dEase = declineProg < 1 ? Math.max(0.04, easeOutBack(dLocal)) : 1;
-        const dTarget = compareMode ? [2.0, 2.0, 1.0, 1.0][i] : dTargets[i];
-        const dh = dTarget * dEase;
+        if (dBarProg[i] < 1) dBarProg[i] = Math.min(1, dBarProg[i] + step);
+        const dLocal = THREE.MathUtils.clamp(dBarProg[i], 0.04, 1);
+        const dEase = dBarProg[i] < 1 ? Math.max(0.04, evalEase(dLocal)) : 1;
+        const dNorm = compareMode
+          ? [0.84, 0.84, 0.42, 0.42][i]
+          : THREE.MathUtils.clamp(dValues[i] / maxScale, 0.06, 1.08);
+        const dh = dNorm * 2.4 * dEase;
         declineBars[i].scale.y = dh;
         declineBars[i].position.y = 0.16 + dh / 2;
         declineCaps[i].position.y = 0.16 + dh;
-        declineBadges[i].mesh.position.y = 0.16 + dh + 0.24;
+        declineBadges[i].mesh.position.set(declineBars[i].position.x, 0.16 + dh + 0.24, 0.34);
         declineBadges[i].mesh.visible = showPercent;
         const dVal = Math.round(dPctVals[i] * THREE.MathUtils.clamp(dLocal, 0, 1));
         if (dVal !== lastDPct[i]) {
           lastDPct[i] = dVal;
-          declineBadges[i].update(dVal === 0 ? '0%' : `${dVal}%`);
+          declineBadges[i].update(dVal === 0 ? '0%' : `${dVal > 0 ? '+' : ''}${dVal}%`);
         }
       }
 
       // Progressive drawing arrow animation synced to wave progress
-      upArrow.setProgress(THREE.MathUtils.clamp((growthProg - 0.15) / 0.8, 0, 1));
-      downArrow.setProgress(THREE.MathUtils.clamp((declineProg - 0.15) / 0.8, 0, 1));
+      upArrow.setProgress(THREE.MathUtils.clamp((growthArrowProg - 0.12) / 0.82, 0, 1));
+      downArrow.setProgress(THREE.MathUtils.clamp((declineArrowProg - 0.12) / 0.82, 0, 1));
 
       // Gentle alive arrow float once drawn
       upArrow.group.position.y = Math.sin(elapsed * 2.2) * 0.045;

@@ -81,6 +81,8 @@ export interface MixtureTelemetry {
   waterTiltDeg: number;
   milkSourceMl: number;
   waterSourceMl: number;
+  milkSourceMaxMl: number;
+  waterSourceMaxMl: number;
   containerCapacityMl: number;
   mixedMilkMl: number;
   mixedWaterMl: number;
@@ -91,19 +93,24 @@ export interface MixtureTelemetry {
   solutePct: number;
   isMilkPouring: boolean;
   isWaterPouring: boolean;
+  speed: number;
 }
 
 export interface TankTelemetry {
   liters: number;
+  capacityL: number;
   inletOpen: boolean;
   outletOpen: boolean;
   inletRate: number;
   outletRate: number;
   netRate: number;
+  speed: number;
 }
 
 export interface JarTelemetry {
   redCount: number;
   blueCount: number;
+  drawnCount: number;
   lastDrawn: 'red' | 'blue' | null;
+  speed: number;
 }

@@ -68,6 +68,11 @@ export interface MixtureContainersController {
   setContainerCapacityMl: (ml: number) => void;
   setMixedMilkMl: (ml: number) => void;
   setMixedWaterMl: (ml: number) => void;
+  setMilkSourceMl: (ml: number) => void;
+  setWaterSourceMl: (ml: number) => void;
+  setMilkSourceMaxMl: (ml: number) => void;
+  setWaterSourceMaxMl: (ml: number) => void;
+  setSpeed: (s: number) => void;
   reset: () => void;
   update: (dt: number, elapsed: number) => MixtureTelemetry;
   getTelemetry: () => MixtureTelemetry;
@@ -826,6 +831,8 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
   let waterTiltCurDeg = 0;
 
   let containerCapacityMl = 1000;
+  let milkSourceMaxMl = 600;
+  let waterSourceMaxMl = 600;
   let milkSourceMl = 600;
   let waterSourceMl = 600;
   let soluteMl = 260;
@@ -837,6 +844,7 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
   let waterImpactX = 0.32;
   let streamTick = 0;
   let swirlAngle = 0;
+  let speedMul = 1.0;
   redrawBeakerScale(containerCapacityMl);
 
   const getTelemetry = (): MixtureTelemetry => {
@@ -849,6 +857,8 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
       waterTiltDeg: Math.round(waterTiltCurDeg),
       milkSourceMl: Math.round(milkSourceMl),
       waterSourceMl: Math.round(waterSourceMl),
+      milkSourceMaxMl: Math.round(milkSourceMaxMl),
+      waterSourceMaxMl: Math.round(waterSourceMaxMl),
       containerCapacityMl: Math.round(containerCapacityMl),
       mixedMilkMl: Math.round(mixedMilkMl),
       mixedWaterMl: Math.round(mixedWaterMl),
@@ -859,6 +869,7 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
       solutePct,
       isMilkPouring,
       isWaterPouring,
+      speed: speedMul,
     };
   };
 
@@ -938,8 +949,9 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
     tiltRad: number,
     clipPlane: THREE.Plane,
     sourceMl: number,
+    sourceMaxMl: number,
   ) => {
-    const fillFrac = THREE.MathUtils.clamp(sourceMl / 600, 0, 1);
+    const fillFrac = THREE.MathUtils.clamp(sourceMl / Math.max(1, sourceMaxMl), 0, 1);
     const levelLocalY = beaker.Y_BOT + 0.09 + fillFrac * 0.68;
     // Transform center point of current horizontal water surface into world space
     _localPos.set(0, levelLocalY, 0);
@@ -963,9 +975,10 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
   };
 
   const update = (dt: number, elapsed: number): MixtureTelemetry => {
+    const sdt = dt * speedMul;
     // Smooth springy tilt motion toward target slider degrees
-    milkTiltCurDeg = THREE.MathUtils.damp(milkTiltCurDeg, milkTiltTargetDeg, 6.2, dt);
-    waterTiltCurDeg = THREE.MathUtils.damp(waterTiltCurDeg, waterTiltTargetDeg, 6.2, dt);
+    milkTiltCurDeg = THREE.MathUtils.damp(milkTiltCurDeg, milkTiltTargetDeg, 6.2 * speedMul, dt);
+    waterTiltCurDeg = THREE.MathUtils.damp(waterTiltCurDeg, waterTiltTargetDeg, 6.2 * speedMul, dt);
 
     // Left Milk beaker tilts CLOCKWISE (-Z) toward center; Right Water beaker tilts COUNTER-CLOCKWISE (+Z)
     const milkRad = THREE.MathUtils.degToRad(milkTiltCurDeg);
@@ -975,9 +988,9 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
     milkBeaker.pivot.updateMatrixWorld(true);
     waterBeaker.pivot.updateMatrixWorld(true);
 
-    // Threshold depends realistically on remaining liquid inside the beaker!
-    const milkThresholdDeg = 18 + (1 - milkSourceMl / 600) * 28;
-    const waterThresholdDeg = 16 + (1 - waterSourceMl / 600) * 28;
+    // Threshold depends realistically on remaining liquid inside each beaker!
+    const milkThresholdDeg = 18 + (1 - milkSourceMl / Math.max(1, milkSourceMaxMl)) * 28;
+    const waterThresholdDeg = 16 + (1 - waterSourceMl / Math.max(1, waterSourceMaxMl)) * 28;
     const canFillCentral = soluteMl + mixedMilkMl + mixedWaterMl < containerCapacityMl;
 
     const milkPourRaw = Math.max(0, (milkTiltCurDeg - milkThresholdDeg) / 28);
@@ -988,19 +1001,19 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
 
     // Real viscosity difference: thick creamy milk flows slower than free-flowing water!
     if (isMilkPouring) {
-      const flowMl = Math.min(milkSourceMl, containerCapacityMl - (soluteMl + mixedMilkMl + mixedWaterMl), (28 + milkPourRaw * 38) * dt);
+      const flowMl = Math.min(milkSourceMl, containerCapacityMl - (soluteMl + mixedMilkMl + mixedWaterMl), (28 + milkPourRaw * 38) * sdt);
       milkSourceMl -= flowMl;
       mixedMilkMl += flowMl;
     }
     if (isWaterPouring) {
-      const flowMl = Math.min(waterSourceMl, containerCapacityMl - (soluteMl + mixedMilkMl + mixedWaterMl), (40 + waterPourRaw * 54) * dt);
+      const flowMl = Math.min(waterSourceMl, containerCapacityMl - (soluteMl + mixedMilkMl + mixedWaterMl), (40 + waterPourRaw * 54) * sdt);
       waterSourceMl -= flowMl;
       mixedWaterMl += flowMl;
     }
 
     // Update horizontal world-space clipping planes & surface caps inside both tilted beakers
-    updateTiltedLiquid(milkBeaker, milkRad, milkClipPlane, milkSourceMl);
-    updateTiltedLiquid(waterBeaker, waterRad, waterClipPlane, waterSourceMl);
+    updateTiltedLiquid(milkBeaker, milkRad, milkClipPlane, milkSourceMl, milkSourceMaxMl);
+    updateTiltedLiquid(waterBeaker, waterRad, waterClipPlane, waterSourceMl, waterSourceMaxMl);
 
     // Central graduated beaker live height & dynamic color blend!
     const mixTotal = soluteMl + mixedMilkMl + mixedWaterMl;
@@ -1184,23 +1197,41 @@ export function buildMixtureContainers(textures: AssetSpecTextures): MixtureCont
       soluteMl = 0;
       const maxMilk = Math.max(0, containerCapacityMl - mixedWaterMl);
       mixedMilkMl = THREE.MathUtils.clamp(ml, 0, maxMilk);
-      milkSourceMl = 600;
     },
     setMixedWaterMl: (ml) => {
       soluteMl = 0;
       const maxWater = Math.max(0, containerCapacityMl - mixedMilkMl);
       mixedWaterMl = THREE.MathUtils.clamp(ml, 0, maxWater);
-      waterSourceMl = 600;
+    },
+    setMilkSourceMl: (ml) => {
+      milkSourceMl = THREE.MathUtils.clamp(ml, 0, milkSourceMaxMl);
+    },
+    setWaterSourceMl: (ml) => {
+      waterSourceMl = THREE.MathUtils.clamp(ml, 0, waterSourceMaxMl);
+    },
+    setMilkSourceMaxMl: (ml) => {
+      milkSourceMaxMl = THREE.MathUtils.clamp(Math.round(ml || 600), 50, 5000);
+      milkSourceMl = THREE.MathUtils.clamp(milkSourceMl, 0, milkSourceMaxMl);
+    },
+    setWaterSourceMaxMl: (ml) => {
+      waterSourceMaxMl = THREE.MathUtils.clamp(Math.round(ml || 600), 50, 5000);
+      waterSourceMl = THREE.MathUtils.clamp(waterSourceMl, 0, waterSourceMaxMl);
+    },
+    setSpeed: (s) => {
+      speedMul = THREE.MathUtils.clamp(s, 0.2, 5.0);
     },
     reset: () => {
       milkTiltTargetDeg = 0;
       waterTiltTargetDeg = 0;
       containerCapacityMl = 1000;
+      milkSourceMaxMl = 600;
+      waterSourceMaxMl = 600;
       soluteMl = 260;
       milkSourceMl = 600;
       waterSourceMl = 600;
       mixedMilkMl = 0;
       mixedWaterMl = 0;
+      speedMul = 1.0;
       redrawBeakerScale(containerCapacityMl);
     },
     update,

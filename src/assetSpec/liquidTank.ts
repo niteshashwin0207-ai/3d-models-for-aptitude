@@ -43,6 +43,9 @@ export interface LiquidTankController {
   setOutletOpen: (open: boolean) => void;
   setInletRate: (rate: number) => void;
   setOutletRate: (rate: number) => void;
+  setCapacityL: (cap: number) => void;
+  setLiters: (l: number) => void;
+  setSpeed: (s: number) => void;
   setPlaying: (playing: boolean) => void;
   reset: () => void;
   update: (dt: number, elapsed: number) => TankTelemetry;
@@ -605,7 +608,44 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
     root.add(strip);
   }
 
-  // Etched white graduation markings wrapped neatly across the front face
+  // Dynamic etched white graduation markings wrapped neatly across the front face
+  const tankScaleCanvas = document.createElement('canvas');
+  tankScaleCanvas.width = 512;
+  tankScaleCanvas.height = 512;
+  const tankScaleTex = new THREE.CanvasTexture(tankScaleCanvas);
+  tankScaleTex.colorSpace = THREE.SRGBColorSpace;
+  const redrawTankScale = (capL: number) => {
+    const ctx = tankScaleCanvas.getContext('2d')!;
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(241, 245, 249, 0.92)';
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.96)';
+    ctx.font = 'bold 30px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.lineCap = 'round';
+    for (let step = 1; step <= 10; step++) {
+      const frac = step / 10;
+      const y = 472 - frac * 412;
+      const major = step % 2 === 0;
+      ctx.lineWidth = major ? 5 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(190, y);
+      ctx.lineTo(major ? 256 : 228, y);
+      ctx.stroke();
+      if (major) {
+        const val = Math.round(capL * frac);
+        ctx.fillText(`${val} L`, 272, y);
+      }
+    }
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(190, 56);
+    ctx.lineTo(190, 472);
+    ctx.stroke();
+    tankScaleTex.needsUpdate = true;
+  };
+
   const labelGeo = new THREE.CylinderGeometry(
     TANK_R_OUTER + 0.012,
     TANK_R_OUTER + 0.012,
@@ -619,7 +659,7 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
   const labelMesh = new THREE.Mesh(
     labelGeo,
     new THREE.MeshBasicMaterial({
-      map: textures.tankScale,
+      map: tankScaleTex,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -730,24 +770,29 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
   }));
 
   // === Simulation State ===
+  let capacityL = 100;
   let liters = 54;
   let inletOpen = true;
   let outletOpen = true;
   let inletRate = 20; // L/hr
   let outletRate = 10; // L/hr
+  let speedMul = 1.0;
   let playing = true;
   let jetUpdateTick = 0;
+  redrawTankScale(capacityL);
 
   const getTelemetry = (): TankTelemetry => {
     const activeIn = inletOpen ? inletRate : 0;
     const activeOut = outletOpen && liters > 0.2 ? outletRate : 0;
     return {
       liters,
+      capacityL,
       inletOpen,
       outletOpen,
       inletRate,
       outletRate,
       netRate: activeIn - activeOut,
+      speed: speedMul,
     };
   };
 
@@ -781,14 +826,15 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
   };
 
   const update = (dt: number, elapsed: number): TankTelemetry => {
+    const sdt = dt * speedMul;
     const activeIn = playing && inletOpen ? inletRate : 0;
     const activeOut = playing && outletOpen && liters > 0.15 ? outletRate : 0;
 
-    // 1 L/hr maps smoothly to readable lab speed (0.28 L/sec per 10 L/hr)
+    // 1 L/hr maps smoothly to readable lab speed (0.28 L/sec per 10 L/hr) scaled by user speed!
     const simScale = 0.28;
-    liters = THREE.MathUtils.clamp(liters + ((activeIn - activeOut) / 10) * simScale * dt, 0, 100);
+    liters = THREE.MathUtils.clamp(liters + ((activeIn - activeOut) / 10) * simScale * sdt, 0, capacityL);
 
-    const fillFrac = liters / 100;
+    const fillFrac = THREE.MathUtils.clamp(liters / Math.max(1, capacityL), 0, 1);
     const waterH = Math.max(0.04, fillFrac * WATER_MAX_H);
     const waterTopY = WATER_BASE_Y + waterH;
 
@@ -801,7 +847,7 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
     waterSurface.visible = liters > 0.1;
     waterSurface.position.y = waterTopY;
     const posAttr = waterSurfaceGeo.getAttribute('position') as THREE.BufferAttribute;
-    const inImpactX = -0.62 + (inletRate / 40) * 0.28;
+    const inImpactX = -0.62 + Math.min(1, inletRate / 40) * 0.28;
     const rippleAmp = activeIn > 0 ? 0.032 : 0.011;
     for (let i = 0; i < posAttr.count; i++) {
       const px = wBaseX[i];
@@ -858,7 +904,7 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
     for (let i = 0; i < INLET_PARTICLES; i++) {
       const p = inParticles[i];
       if (activeIn > 0) {
-        p.t = (p.t + dt * (0.45 + (inletRate / 40) * 0.9) * p.speedMul) % 1;
+        p.t = (p.t + sdt * (0.45 + Math.min(1.8, inletRate / 40) * 0.9) * p.speedMul) % 1;
         inletCurve.getPointAt(p.t, _v3);
         _v3.y += Math.sin(p.angle + elapsed * 6) * p.radialOffset;
         _v3.z += Math.cos(p.angle + elapsed * 6) * p.radialOffset;
@@ -876,7 +922,7 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
     for (let i = 0; i < OUTLET_PARTICLES; i++) {
       const p = outParticles[i];
       if (activeOut > 0) {
-        p.t = (p.t + dt * (0.45 + (outletRate / 40) * 0.9) * p.speedMul) % 1;
+        p.t = (p.t + sdt * (0.45 + Math.min(1.8, outletRate / 40) * 0.9) * p.speedMul) % 1;
         outletCurve.getPointAt(p.t, _v3);
         _v3.y += Math.sin(p.angle + elapsed * 6) * p.radialOffset;
         _v3.z += Math.cos(p.angle + elapsed * 6) * p.radialOffset;
@@ -969,21 +1015,35 @@ export function buildLiquidTank(textures: AssetSpecTextures): LiquidTankControll
       outletOpen = open;
     },
     setInletRate: (rate) => {
-      inletRate = THREE.MathUtils.clamp(rate, 0, 40);
+      inletRate = THREE.MathUtils.clamp(rate, 0, 2000);
     },
     setOutletRate: (rate) => {
-      outletRate = THREE.MathUtils.clamp(rate, 0, 40);
+      outletRate = THREE.MathUtils.clamp(rate, 0, 2000);
+    },
+    setCapacityL: (cap) => {
+      capacityL = THREE.MathUtils.clamp(Math.round(cap || 100), 10, 10000);
+      liters = THREE.MathUtils.clamp(liters, 0, capacityL);
+      redrawTankScale(capacityL);
+    },
+    setLiters: (l) => {
+      liters = THREE.MathUtils.clamp(l, 0, capacityL);
+    },
+    setSpeed: (s) => {
+      speedMul = THREE.MathUtils.clamp(s, 0.2, 5.0);
     },
     setPlaying: (p) => {
       playing = p;
     },
     reset: () => {
+      capacityL = 100;
       liters = 54;
       inletOpen = true;
       outletOpen = true;
       inletRate = 20;
       outletRate = 10;
+      speedMul = 1.0;
       playing = true;
+      redrawTankScale(capacityL);
     },
     update,
     getTelemetry,

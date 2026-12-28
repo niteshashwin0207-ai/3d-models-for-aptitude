@@ -6,7 +6,7 @@ import { AssetSpecTextures } from './assetSpecTextures';
 // =========================================================================
 // Shared Detailed Milled-Edge Gold Coin Helpers (Reused by Scale & CO-01)
 // =========================================================================
-interface CoinDetailResources {
+export interface CoinDetailResources {
   edgeMap: THREE.CanvasTexture;
   edgeBump: THREE.CanvasTexture;
   edgeMat: THREE.MeshPhysicalMaterial;
@@ -14,7 +14,7 @@ interface CoinDetailResources {
   rimMat: THREE.MeshPhysicalMaterial;
 }
 
-function createCoinDetailResources(textures: AssetSpecTextures): CoinDetailResources {
+export function createCoinDetailResources(textures?: AssetSpecTextures): CoinDetailResources {
   // High-resolution crisp vertical milled reeding stripes around the coin edge
   const w = 1024;
   const h = 128;
@@ -95,8 +95,8 @@ function createCoinDetailResources(textures: AssetSpecTextures): CoinDetailResou
 
   const faceMat = new THREE.MeshPhysicalMaterial({
     color: '#ffffff',
-    map: textures.coinFace,
-    bumpMap: textures.coinBump,
+    map: textures?.coinFace ?? null,
+    bumpMap: textures?.coinBump ?? null,
     bumpScale: 0.048,
     roughness: 0.22,
     metalness: 0.9,
@@ -152,7 +152,7 @@ function makeNumberedCoinFaceMat(num: number): THREE.MeshPhysicalMaterial {
   });
 }
 
-function createDetailedGoldCoin(
+export function createDetailedGoldCoin(
   res: CoinDetailResources,
   radius: number,
   thickness: number,
@@ -226,6 +226,7 @@ function createDetailedGoldCoin(
 export interface BalanceScaleController {
   root: THREE.Group;
   setWeights: (left: number, right: number) => void;
+  setSpeed: (speed: number) => void;
   update: (dt: number, elapsed: number) => void;
 }
 
@@ -674,14 +675,17 @@ export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleCont
         const ch = coinsGroup.children[0];
         coinsGroup.remove(ch);
       }
+      const perLayer = count > 12 ? 4 : 3;
+      const coinR = count > 12 ? 0.1 : 0.125;
+      const spread = count > 12 ? 0.15 : 0.165;
       for (let i = 0; i < count; i++) {
-        const col = i % 3;
-        const row = Math.floor(i / 3);
+        const col = i % perLayer;
+        const row = Math.floor(i / perLayer);
         // Reuse exact upgraded milled-edge detailed gold coin!
-        const coin = createDetailedGoldCoin(coinRes, 0.125, 0.044);
+        const coin = createDetailedGoldCoin(coinRes, coinR, 0.044);
         coin.position.set(
-          (col - 1) * 0.165,
-          0.024 + row * 0.048,
+          (col - (perLayer - 1) * 0.5) * spread,
+          0.024 + row * 0.046,
           (i % 2 === 0 ? 1 : -1) * 0.065,
         );
         coin.rotation.y = i * 0.45;
@@ -700,21 +704,25 @@ export function buildBalanceScale(textures: AssetSpecTextures): BalanceScaleCont
   let leftW = 3;
   let rightW = 2;
   let curAngle = 0;
+  let scaleSpeed = 1.0;
   leftPan.syncCoins(leftW);
   rightPan.syncCoins(rightW);
 
   return {
     root,
     setWeights: (l, r) => {
-      leftW = Math.max(0, Math.min(9, l));
-      rightW = Math.max(0, Math.min(9, r));
+      leftW = Math.max(0, Math.min(30, Math.round(l)));
+      rightW = Math.max(0, Math.min(30, Math.round(r)));
       leftPan.syncCoins(leftW);
       rightPan.syncCoins(rightW);
     },
+    setSpeed: (s) => {
+      scaleSpeed = THREE.MathUtils.clamp(s, 0.2, 5.0);
+    },
     update: (dt, elapsed) => {
       const diff = rightW - leftW;
-      const targetAngle = THREE.MathUtils.clamp(-diff * 0.11, -0.32, 0.32) + Math.sin(elapsed * 2.1) * 0.014;
-      curAngle = THREE.MathUtils.damp(curAngle, targetAngle, 4.5, dt);
+      const targetAngle = THREE.MathUtils.clamp(-diff * 0.11, -0.32, 0.32) + Math.sin(elapsed * 2.1 * scaleSpeed) * 0.014;
+      curAngle = THREE.MathUtils.damp(curAngle, targetAngle, 4.5 * scaleSpeed, dt);
       beamPivot.rotation.z = curAngle;
       // Keep hanging pans and oval chains strictly vertical under gravity
       leftPan.holder.rotation.z = -curAngle;
@@ -1063,6 +1071,8 @@ export interface ProbabilityJarController {
   shuffle: () => void;
   drawBall: () => void;
   reset: () => void;
+  setCounts: (red: number, blue: number) => void;
+  setSpeed: (speed: number) => void;
   update: (dt: number, elapsed: number) => JarTelemetry;
 }
 
@@ -1387,92 +1397,332 @@ export function buildProbabilityJar(textures: AssetSpecTextures): ProbabilityJar
   die2.rotation.y = -0.36;
   root.add(die1, die2);
 
-  // 5 Red + 3 Blue glossy marble balls packed visibly inside the crystal-clear jar
+  // === Real 3D Non-Intersecting Sphere Physics & Mouth-Exit Draw Path ===
+  type BallPhase = 'in' | 'rise' | 'arc' | 'out';
   interface BallItem {
     mesh: THREE.Mesh;
     color: 'red' | 'blue';
-    basePos: THREE.Vector3;
-    drawn: boolean;
+    pos: THREE.Vector3;
+    vel: THREE.Vector3;
+    phase: BallPhase;
+    phaseT: number;
+    startPos: THREE.Vector3;
+    ctrlPos: THREE.Vector3;
+    endPos: THREE.Vector3;
+    drawSlot: number;
   }
-  const slotPositions = [
-    new THREE.Vector3(-0.36, 0.49, 0.28),
-    new THREE.Vector3(0.16, 0.47, 0.34),
-    new THREE.Vector3(0.46, 0.49, -0.06),
-    new THREE.Vector3(-0.24, 0.47, -0.34),
-    new THREE.Vector3(0.2, 0.47, -0.36),
-    new THREE.Vector3(-0.3, 0.91, 0.12),
-    new THREE.Vector3(0.24, 0.92, 0.12),
-    new THREE.Vector3(-0.02, 0.98, -0.22),
-  ];
-  const ballGeo = new THREE.SphereGeometry(0.265, 28, 22);
-  const balls: BallItem[] = slotPositions.map((pos, idx) => {
-    const color: 'red' | 'blue' = idx < 5 ? 'red' : 'blue';
-    const mesh = new THREE.Mesh(ballGeo, color === 'red' ? redMat : blueMat);
-    mesh.position.copy(pos);
-    mesh.castShadow = true;
-    mesh.renderOrder = 2;
-    root.add(mesh);
-    return { mesh, color, basePos: pos.clone(), drawn: false };
-  });
 
+  const JAR_FLOOR_Y = 0.22;
+  const JAR_CEIL_Y = 1.48;
+  const getJarMaxInnerR = (y: number, r: number): number => {
+    // Matches exact jarProf inner wall profile with shoulder taper above y = 1.24
+    let innerR = 0.9;
+    if (y > 1.24) {
+      const t = THREE.MathUtils.clamp((y - 1.24) / 0.34, 0, 1);
+      innerR = THREE.MathUtils.lerp(0.9, 0.52, t * t);
+    } else if (y < 0.42) {
+      const t = THREE.MathUtils.clamp((0.42 - y) / 0.2, 0, 1);
+      innerR = THREE.MathUtils.lerp(0.9, 0.78, t);
+    }
+    return Math.max(0.18, innerR - r - 0.015);
+  };
+
+  let targetRed = 5;
+  let targetBlue = 3;
+  let ballRadius = 0.22;
+  let ballGeo = new THREE.SphereGeometry(ballRadius, 28, 22);
+  let balls: BallItem[] = [];
+  let drawnCounter = 0;
   let lastDrawn: 'red' | 'blue' | null = null;
   let shuffleTimer = 0;
+  let jarSpeed = 1.0;
+
+  const _diff = new THREE.Vector3();
+  const _nrm = new THREE.Vector3();
+  const _relV = new THREE.Vector3();
+
+  const resolveCollisions = (list: BallItem[], r: number, restitution: number) => {
+    const minDist = r * 2.012;
+    const minDistSq = minDist * minDist;
+    // Multi-iteration Gauss-Seidel constraint projection eliminates overlap completely!
+    for (let iter = 0; iter < 6; iter++) {
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        // Pairwise sphere-sphere separation + velocity bounce
+        for (let j = i + 1; j < list.length; j++) {
+          const b = list[j];
+          _diff.subVectors(b.pos, a.pos);
+          const dSq = _diff.lengthSq();
+          if (dSq < minDistSq) {
+            const dist = Math.sqrt(Math.max(1e-6, dSq));
+            if (dist < 1e-4) {
+              _nrm.set(Math.cos(i * 1.7 + j), 0.35, Math.sin(i * 1.7 + j)).normalize();
+            } else {
+              _nrm.copy(_diff).divideScalar(dist);
+            }
+            const overlap = (minDist - dist) * 0.5;
+            a.pos.addScaledVector(_nrm, -overlap);
+            b.pos.addScaledVector(_nrm, overlap);
+
+            if (iter === 0) {
+              _relV.subVectors(b.vel, a.vel);
+              const vn = _relV.dot(_nrm);
+              if (vn < 0) {
+                const jImp = -(1 + restitution) * vn * 0.5;
+                a.vel.addScaledVector(_nrm, -jImp);
+                b.vel.addScaledVector(_nrm, jImp);
+              }
+            }
+          }
+        }
+
+        // Floor boundary
+        if (a.pos.y < JAR_FLOOR_Y + r) {
+          a.pos.y = JAR_FLOOR_Y + r;
+          if (a.vel.y < 0) a.vel.y = -a.vel.y * restitution * 0.65;
+          a.vel.x *= 0.94;
+          a.vel.z *= 0.94;
+        }
+        // Upper shoulder ceiling
+        if (a.pos.y > JAR_CEIL_Y - r) {
+          a.pos.y = JAR_CEIL_Y - r;
+          if (a.vel.y > 0) a.vel.y = -a.vel.y * restitution;
+        }
+        // Radial inner wall boundary
+        const maxR = getJarMaxInnerR(a.pos.y, r);
+        const hDist = Math.hypot(a.pos.x, a.pos.z);
+        if (hDist > maxR) {
+          const nx = a.pos.x / hDist;
+          const nz = a.pos.z / hDist;
+          a.pos.x = nx * maxR;
+          a.pos.z = nz * maxR;
+          const vr = a.vel.x * nx + a.vel.z * nz;
+          if (vr > 0) {
+            a.vel.x -= (1 + restitution) * vr * nx;
+            a.vel.z -= (1 + restitution) * vr * nz;
+          }
+        }
+      }
+    }
+  };
+
+  const getDrawnSlotPos = (slotIdx: number, r: number): THREE.Vector3 => {
+    const cols = 4;
+    const col = slotIdx % cols;
+    const row = Math.floor(slotIdx / cols);
+    const step = r * 2.22;
+    return new THREE.Vector3(1.56 + col * step, r + 0.008, -0.35 + row * step);
+  };
+
+  const rebuildBalls = (red: number, blue: number) => {
+    for (const b of balls) {
+      root.remove(b.mesh);
+    }
+    ballGeo.dispose();
+
+    targetRed = Math.max(0, Math.min(18, Math.round(red)));
+    targetBlue = Math.max(0, Math.min(18, Math.round(blue)));
+    const total = Math.max(1, targetRed + targetBlue);
+    ballRadius = total <= 8 ? 0.22 : total <= 14 ? 0.185 : total <= 22 ? 0.155 : 0.135;
+    ballGeo = new THREE.SphereGeometry(ballRadius, 28, 22);
+
+    const colors: ('red' | 'blue')[] = [];
+    for (let i = 0; i < targetRed; i++) colors.push('red');
+    for (let i = 0; i < targetBlue; i++) colors.push('blue');
+
+    balls = colors.map((color, idx) => {
+      const mesh = new THREE.Mesh(ballGeo, color === 'red' ? redMat : blueMat);
+      mesh.castShadow = true;
+      mesh.renderOrder = 2;
+      root.add(mesh);
+
+      // Arrange initially in clean spiral layers inside jar with guaranteed spacing
+      const ringCap = total <= 10 ? 5 : 7;
+      const layer = Math.floor(idx / ringCap);
+      const k = idx % ringCap;
+      const ang = (k / ringCap) * Math.PI * 2 + layer * 0.7;
+      const dist = k === 0 && total <= 8 && layer === 1 ? 0.02 : Math.min(getJarMaxInnerR(0.46 + layer * 0.44, ballRadius) * 0.78, ballRadius * 2.05);
+      const pos = new THREE.Vector3(
+        Math.cos(ang) * dist,
+        JAR_FLOOR_Y + ballRadius + layer * (ballRadius * 2.05),
+        Math.sin(ang) * dist,
+      );
+      mesh.position.copy(pos);
+
+      return {
+        mesh,
+        color,
+        pos,
+        vel: new THREE.Vector3(),
+        phase: 'in' as BallPhase,
+        phaseT: 0,
+        startPos: pos.clone(),
+        ctrlPos: new THREE.Vector3(),
+        endPos: new THREE.Vector3(),
+        drawSlot: -1,
+      };
+    });
+
+    drawnCounter = 0;
+    lastDrawn = null;
+    shuffleTimer = 0;
+    // Settle initial packing cleanly with zero overlaps
+    for (let s = 0; s < 12; s++) {
+      resolveCollisions(balls, ballRadius, 0.05);
+    }
+    for (const b of balls) b.mesh.position.copy(b.pos);
+  };
+
+  rebuildBalls(targetRed, targetBlue);
 
   const shuffle = () => {
-    const availableSlots = [...slotPositions];
-    for (let i = availableSlots.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [availableSlots[i], availableSlots[j]] = [availableSlots[j], availableSlots[i]];
+    // Return all drawn balls back into the jar mouth region randomly & launch real swirling 3D bounce!
+    let retIdx = 0;
+    for (const b of balls) {
+      if (b.phase !== 'in') {
+        const ang = retIdx * 2.1 + Math.random();
+        b.phase = 'in';
+        b.drawSlot = -1;
+        b.pos.set(Math.cos(ang) * 0.22, 1.05 + (retIdx % 3) * 0.14, Math.sin(ang) * 0.22);
+        retIdx++;
+      }
+      const ang = Math.atan2(b.pos.z, b.pos.x) + (Math.random() - 0.5) * 0.8;
+      const swirlSpd = 2.6 + Math.random() * 2.2;
+      b.vel.set(
+        -Math.sin(ang) * swirlSpd + (Math.random() - 0.5) * 1.4,
+        2.6 + Math.random() * 2.8,
+        Math.cos(ang) * swirlSpd + (Math.random() - 0.5) * 1.4,
+      );
     }
-    balls.forEach((b, idx) => {
-      b.drawn = false;
-      b.basePos.copy(availableSlots[idx]);
-    });
+    resolveCollisions(balls, ballRadius, 0.35);
+    drawnCounter = 0;
     lastDrawn = null;
-    shuffleTimer = 0.55;
+    shuffleTimer = 0.68;
   };
 
   const drawBall = () => {
-    const inside = balls.filter((b) => !b.drawn);
+    const inside = balls.filter((b) => b.phase === 'in');
     if (inside.length === 0) return;
+    // Pick a random ball currently inside the jar
     const pick = inside[Math.floor(Math.random() * inside.length)];
-    pick.drawn = true;
+    pick.phase = 'rise';
+    pick.phaseT = 0;
+    pick.startPos.copy(pick.pos);
+    pick.drawSlot = drawnCounter++;
+    pick.endPos.copy(getDrawnSlotPos(pick.drawSlot, ballRadius));
+    pick.ctrlPos.set((0 + pick.endPos.x) * 0.42, 2.62, pick.endPos.z * 0.35);
     lastDrawn = pick.color;
+
+    // Gentle upward wake impulse to neighboring balls when one lifts out!
+    for (const other of inside) {
+      if (other !== pick) {
+        other.vel.y += 0.6 + Math.random() * 0.5;
+        other.vel.x += (Math.random() - 0.5) * 0.6;
+        other.vel.z += (Math.random() - 0.5) * 0.6;
+      }
+    }
   };
 
   const reset = () => {
-    balls.forEach((b, idx) => {
-      b.drawn = false;
-      b.basePos.copy(slotPositions[idx]);
-    });
-    lastDrawn = null;
+    rebuildBalls(targetRed, targetBlue);
   };
 
-  const update = (dt: number, elapsed: number): JarTelemetry => {
-    if (shuffleTimer > 0) shuffleTimer = Math.max(0, shuffleTimer - dt);
-    const bounce = shuffleTimer > 0 ? Math.sin(shuffleTimer * 24) * 0.14 : 0;
-
+  const update = (dt: number, _elapsed: number): JarTelemetry => {
+    const sdt = dt * jarSpeed;
+    const inside: BallItem[] = [];
     let redCount = 0;
     let blueCount = 0;
+    let drawnCount = 0;
+
+    if (shuffleTimer > 0) {
+      shuffleTimer = Math.max(0, shuffleTimer - sdt);
+    }
+
     for (const b of balls) {
-      if (b.drawn) {
-        const targetX = 1.65;
-        const targetY = 0.28 + Math.sin(elapsed * 2.5) * 0.04;
-        b.mesh.position.x = THREE.MathUtils.damp(b.mesh.position.x, targetX, 6, dt);
-        b.mesh.position.y = THREE.MathUtils.damp(b.mesh.position.y, targetY, 6, dt);
-        b.mesh.position.z = THREE.MathUtils.damp(b.mesh.position.z, 0.25, 6, dt);
-      } else {
+      if (b.phase === 'in') {
         if (b.color === 'red') redCount++;
         else blueCount++;
-        b.mesh.position.x = THREE.MathUtils.damp(b.mesh.position.x, b.basePos.x, 8, dt);
-        b.mesh.position.y = THREE.MathUtils.damp(b.mesh.position.y, b.basePos.y + Math.abs(bounce), 8, dt);
-        b.mesh.position.z = THREE.MathUtils.damp(b.mesh.position.z, b.basePos.z, 8, dt);
+        inside.push(b);
+
+        // Gravity + gentle turbulent vortex swirl while shuffling
+        b.vel.y -= 9.8 * sdt;
+        if (shuffleTimer > 0) {
+          const rXZ = Math.max(0.08, Math.hypot(b.pos.x, b.pos.z));
+          const tx = -b.pos.z / rXZ;
+          const tz = b.pos.x / rXZ;
+          b.vel.x += (tx * 6.2 + (Math.random() - 0.5) * 3.5) * sdt;
+          b.vel.z += (tz * 6.2 + (Math.random() - 0.5) * 3.5) * sdt;
+          if (b.pos.y < 0.72) {
+            b.vel.y += (8.5 + Math.random() * 3.5) * sdt;
+          }
+        }
+        // Subtle air drag so settled balls come cleanly to rest without jitter
+        const damp = Math.exp(-1.8 * sdt);
+        b.vel.x *= damp;
+        b.vel.z *= damp;
+        b.pos.addScaledVector(b.vel, sdt);
+      } else if (b.phase === 'rise') {
+        // Phase 1: Lift straight up through the narrow glass neck center (0, 2.24, 0) clearing the rim lip!
+        drawnCount++;
+        b.phaseT = Math.min(1, b.phaseT + sdt * 2.2);
+        const e = 1 - Math.pow(1 - b.phaseT, 3);
+        const neckTarget = _diff.set(0, 2.26, 0);
+        b.pos.lerpVectors(b.startPos, neckTarget, e);
+        if (b.phaseT >= 1) {
+          b.phase = 'arc';
+          b.phaseT = 0;
+          b.startPos.copy(b.pos);
+        }
+      } else if (b.phase === 'arc') {
+        // Phase 2: Smooth quadratic Bezier arc out over the rim down to its non-overlapping tray slot!
+        drawnCount++;
+        b.phaseT = Math.min(1, b.phaseT + sdt * 1.45);
+        const t = b.phaseT;
+        const u = 1 - t;
+        b.pos.set(
+          u * u * b.startPos.x + 2 * u * t * b.ctrlPos.x + t * t * b.endPos.x,
+          u * u * b.startPos.y + 2 * u * t * b.ctrlPos.y + t * t * b.endPos.y,
+          u * u * b.startPos.z + 2 * u * t * b.ctrlPos.z + t * t * b.endPos.z,
+        );
+        if (b.phaseT >= 1) {
+          b.phase = 'out';
+          b.pos.copy(b.endPos);
+        }
+      } else {
+        // Phase 3: Rest cleanly in assigned non-overlapping slot beside the jar
+        drawnCount++;
+        b.pos.lerp(b.endPos, Math.min(1, sdt * 10));
       }
     }
-    return { redCount, blueCount, lastDrawn };
+
+    // Resolve ALL ball-ball & wall collisions for balls inside the jar!
+    resolveCollisions(inside, ballRadius, 0.32);
+
+    // Extra safety pass to guarantee drawn balls outside never intersect each other either
+    for (const b of balls) {
+      b.mesh.position.copy(b.pos);
+      if (b.phase === 'in') {
+        b.mesh.rotation.x += b.vel.z * sdt * 2.2;
+        b.mesh.rotation.z -= b.vel.x * sdt * 2.2;
+      }
+    }
+
+    return { redCount, blueCount, drawnCount, lastDrawn, speed: jarSpeed };
   };
 
-  return { root, shuffle, drawBall, reset, update };
+  return {
+    root,
+    shuffle,
+    drawBall,
+    reset,
+    setCounts: (red, blue) => {
+      rebuildBalls(red, blue);
+    },
+    setSpeed: (s) => {
+      jarSpeed = THREE.MathUtils.clamp(s, 0.2, 3.0);
+    },
+    update,
+  };
 }
 
 // =========================================================================

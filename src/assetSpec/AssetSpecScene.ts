@@ -283,6 +283,26 @@ export class AssetSpecScene {
     this.mixture.setMixedWaterMl(ml);
     this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
   }
+  public setMilkSourceMl(ml: number) {
+    this.mixture.setMilkSourceMl(ml);
+    this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
+  }
+  public setWaterSourceMl(ml: number) {
+    this.mixture.setWaterSourceMl(ml);
+    this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
+  }
+  public setMilkSourceMaxMl(ml: number) {
+    this.mixture.setMilkSourceMaxMl(ml);
+    this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
+  }
+  public setWaterSourceMaxMl(ml: number) {
+    this.mixture.setWaterSourceMaxMl(ml);
+    this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
+  }
+  public setMixtureSpeed(s: number) {
+    this.mixture.setSpeed(s);
+    this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
+  }
   public resetMixture() {
     this.mixture.reset();
     this.callbacks.onMixtureTelemetry?.(this.mixture.getTelemetry());
@@ -301,6 +321,18 @@ export class AssetSpecScene {
   public setTankOutletRate(rate: number) {
     this.tank.setOutletRate(rate);
   }
+  public setTankCapacityL(cap: number) {
+    this.tank.setCapacityL(cap);
+    this.callbacks.onTankTelemetry?.(this.tank.getTelemetry());
+  }
+  public setTankLiters(l: number) {
+    this.tank.setLiters(l);
+    this.callbacks.onTankTelemetry?.(this.tank.getTelemetry());
+  }
+  public setTankSpeed(s: number) {
+    this.tank.setSpeed(s);
+    this.callbacks.onTankTelemetry?.(this.tank.getTelemetry());
+  }
   public setTankPlaying(playing: boolean) {
     this.tank.setPlaying(playing);
   }
@@ -313,6 +345,9 @@ export class AssetSpecScene {
   public setScaleWeights(l: number, r: number) {
     this.scale.setWeights(l, r);
   }
+  public setScaleSpeed(s: number) {
+    this.scale.setSpeed(s);
+  }
   public setClockSpeed(s: number) {
     this.clock.setSpeed(s);
   }
@@ -321,6 +356,12 @@ export class AssetSpecScene {
   }
   public drawJarBall() {
     this.jar.drawBall();
+  }
+  public setJarCounts(red: number, blue: number) {
+    this.jar.setCounts(red, blue);
+  }
+  public setJarSpeed(s: number) {
+    this.jar.setSpeed(s);
   }
   public resetJar() {
     this.jar.reset();

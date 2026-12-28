@@ -22,6 +22,7 @@ import {
   buildGrowthLossModule,
   buildWoodenCratesModule,
   GoldCoinsController,
+  GrowthEasingMode,
   GrowthLossController,
   WoodenCratesController,
 } from './coinsCratesGrowth';
@@ -264,6 +265,14 @@ export class FinancialScene {
   // Growth / Loss API
   triggerGrowthAnim() { this.growthCtrl.triggerGrowthAnim(); }
   triggerDeclineAnim() { this.growthCtrl.triggerDeclineAnim(); }
+  triggerGrowthBarAnim(side: 'growth' | 'decline', idx: number) { this.growthCtrl.triggerBarAnim(side, idx); }
+  setGrowthBarConfig(side: 'growth' | 'decline', idx: number, val: number, pct?: number) {
+    this.growthCtrl.setBarConfig(side, idx, val, pct);
+  }
+  setGrowthMaxScale(maxVal: number) { this.growthCtrl.setMaxScale(maxVal); }
+  setGrowthSpeed(speed: number) { this.growthCtrl.setSpeed(speed); }
+  setGrowthEasing(mode: GrowthEasingMode) { this.growthCtrl.setEasing(mode); }
+  resetGrowthDefaults() { this.growthCtrl.resetDefaults(); }
   setGrowthCompareMode(compare: boolean) { this.growthCtrl.setCompareMode(compare); }
   setGrowthShowPercent(show: boolean) { this.growthCtrl.setShowPercent(show); }
 

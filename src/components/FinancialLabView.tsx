@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { GrowthEasingMode } from '../financial/coinsCratesGrowth';
 import { FinancialScene } from '../financial/FinancialScene';
 import {
   AgeFocusMode,
@@ -67,9 +68,26 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
   const [cratesGrouped, setCratesGrouped] = useState(false);
   const [cratesLabels, setCratesLabels] = useState(true);
 
-  // Module 3: Growth / Loss
+  // Module 3: Growth / Loss (individually customizable bars + speed/max/easing!)
   const [compareMode, setCompareMode] = useState(false);
   const [showPercent, setShowPercent] = useState(true);
+  const [growthSpeed, setGrowthSpeed] = useState(1.0);
+  const [growthMax, setGrowthMax] = useState(240);
+  const [growthEasing, setGrowthEasing] = useState<GrowthEasingMode>('bounce');
+  const [gBars, setGBars] = useState<{ val: number; pct: number }[]>([
+    { val: 72, pct: 12 },
+    { val: 118, pct: 28 },
+    { val: 166, pct: 46 },
+    { val: 224, pct: 68 },
+  ]);
+  const [dBars, setDBars] = useState<{ val: number; pct: number }[]>([
+    { val: 196, pct: 0 },
+    { val: 150, pct: -23 },
+    { val: 104, pct: -47 },
+    { val: 58, pct: -70 },
+  ]);
+  const [editSide, setEditSide] = useState<'growth' | 'decline'>('growth');
+  const [editIdx, setEditIdx] = useState(0);
 
   // Module 4: Factory
   const [factoryTel, setFactoryTel] = useState<FactoryTelemetry>({
@@ -434,48 +452,210 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
             )}
 
             {asset === 'growth' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => sceneRef.current?.triggerGrowthAnim()}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
-                >
-                  <TrendingUp className="w-3.5 h-3.5" /> Animate Growth
-                </button>
-                <button
-                  type="button"
-                  onClick={() => sceneRef.current?.triggerDeclineAnim()}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold cursor-pointer"
-                >
-                  <TrendingDown className="w-3.5 h-3.5" /> Animate Decline
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !compareMode;
-                    setCompareMode(next);
-                    sceneRef.current?.setGrowthCompareMode(next);
-                  }}
-                  className={`px-2.5 py-1 rounded text-[11px] cursor-pointer ${
-                    compareMode ? 'bg-blue-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
-                  }`}
-                >
-                  {compareMode ? 'Step View' : 'Compare Bars'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !showPercent;
-                    setShowPercent(next);
-                    sceneRef.current?.setGrowthShowPercent(next);
-                  }}
-                  className={`px-2.5 py-1 rounded text-[11px] cursor-pointer ${
-                    showPercent ? 'bg-slate-700 text-white' : 'bg-slate-800 text-slate-400'
-                  }`}
-                >
-                  % Change
-                </button>
-              </>
+              <div className="flex flex-col gap-1.5 w-full">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => sceneRef.current?.triggerGrowthAnim()}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    <TrendingUp className="w-3.5 h-3.5" /> Growth
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => sceneRef.current?.triggerDeclineAnim()}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    <TrendingDown className="w-3.5 h-3.5" /> Decline
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !compareMode;
+                      setCompareMode(next);
+                      sceneRef.current?.setGrowthCompareMode(next);
+                    }}
+                    className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
+                      compareMode ? 'bg-blue-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+                    }`}
+                  >
+                    {compareMode ? 'Step View' : 'Compare'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showPercent;
+                      setShowPercent(next);
+                      sceneRef.current?.setGrowthShowPercent(next);
+                    }}
+                    className={`px-2 py-1 rounded text-[11px] cursor-pointer ${
+                      showPercent ? 'bg-slate-700 text-white' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    % Labels
+                  </button>
+
+                  <label className="flex items-center gap-1 text-[11px] text-slate-300">
+                    <span>Max</span>
+                    <input
+                      type="number"
+                      min={50}
+                      max={10000}
+                      step={20}
+                      value={growthMax}
+                      onChange={(e) => {
+                        const v = Math.max(50, Math.min(10000, parseInt(e.target.value, 10) || 240));
+                        setGrowthMax(v);
+                        sceneRef.current?.setGrowthMaxScale(v);
+                      }}
+                      className="w-14 rounded bg-slate-900 border border-slate-700 px-1 py-0.5 font-mono text-[11px] text-sky-200 focus:outline-none"
+                    />
+                  </label>
+
+                  <label className="flex items-center gap-1 text-[11px] text-slate-300">
+                    <span>Ease</span>
+                    <select
+                      value={growthEasing}
+                      onChange={(e) => {
+                        const m = e.target.value as GrowthEasingMode;
+                        setGrowthEasing(m);
+                        sceneRef.current?.setGrowthEasing(m);
+                      }}
+                      className="rounded bg-slate-900 border border-slate-700 px-1 py-0.5 text-[11px] text-slate-200 focus:outline-none cursor-pointer"
+                    >
+                      <option value="bounce">Bounce</option>
+                      <option value="smooth">Smooth</option>
+                      <option value="step">Step</option>
+                      <option value="instant">Instant</option>
+                    </select>
+                  </label>
+
+                  <label className="flex items-center gap-1 text-[11px] text-slate-300">
+                    <span>Speed</span>
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={4}
+                      step={0.1}
+                      value={growthSpeed}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setGrowthSpeed(v);
+                        sceneRef.current?.setGrowthSpeed(v);
+                      }}
+                      className="w-16 studio-slider"
+                    />
+                    <span className="font-mono text-[10px] text-sky-300 w-7">{growthSpeed.toFixed(1)}×</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGrowthSpeed(1.0);
+                      setGrowthMax(240);
+                      setGrowthEasing('bounce');
+                      setGBars([
+                        { val: 72, pct: 12 },
+                        { val: 118, pct: 28 },
+                        { val: 166, pct: 46 },
+                        { val: 224, pct: 68 },
+                      ]);
+                      setDBars([
+                        { val: 196, pct: 0 },
+                        { val: 150, pct: -23 },
+                        { val: 104, pct: -47 },
+                        { val: 58, pct: -70 },
+                      ]);
+                      sceneRef.current?.resetGrowthDefaults();
+                    }}
+                    className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                    title="Reset bars"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* Individual Bar Editor */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80 text-[11px]">
+                  <span className="text-slate-400">Bar:</span>
+                  {(['growth', 'decline'] as const).map((side) =>
+                    [0, 1, 2, 3].map((idx) => {
+                      const active = editSide === side && editIdx === idx;
+                      const isG = side === 'growth';
+                      return (
+                        <button
+                          key={`${side}-${idx}`}
+                          type="button"
+                          onClick={() => {
+                            setEditSide(side);
+                            setEditIdx(idx);
+                          }}
+                          className={`px-1.5 py-0.5 rounded font-mono cursor-pointer border ${
+                            active
+                              ? isG
+                                ? 'bg-emerald-600 text-white border-emerald-400'
+                                : 'bg-red-600 text-white border-red-400'
+                              : isG
+                                ? 'bg-slate-900 text-emerald-300 border-emerald-900/80 hover:bg-slate-800'
+                                : 'bg-slate-900 text-red-300 border-red-900/80 hover:bg-slate-800'
+                          }`}
+                        >
+                          {isG ? `G${idx + 1}` : `L${idx + 1}`}
+                        </button>
+                      );
+                    }),
+                  )}
+                  <div className="h-4 w-px bg-slate-700 mx-0.5" />
+                  {(() => {
+                    const cur = editSide === 'growth' ? gBars[editIdx] : dBars[editIdx];
+                    const apply = (val: number, pct: number) => {
+                      if (editSide === 'growth') {
+                        const next = gBars.map((b, i) => (i === editIdx ? { val, pct } : b));
+                        setGBars(next);
+                      } else {
+                        const next = dBars.map((b, i) => (i === editIdx ? { val, pct } : b));
+                        setDBars(next);
+                      }
+                      sceneRef.current?.setGrowthBarConfig(editSide, editIdx, val, pct);
+                    };
+                    return (
+                      <>
+                        <label className="flex items-center gap-1 text-slate-300">
+                          <span>Value</span>
+                          <input
+                            type="number"
+                            min={5}
+                            max={growthMax}
+                            step={5}
+                            value={cur.val}
+                            onChange={(e) => apply(parseFloat(e.target.value) || 5, cur.pct)}
+                            className="w-14 rounded bg-slate-900 border border-slate-700 px-1 py-0.5 font-mono text-white focus:outline-none"
+                          />
+                        </label>
+                        <label className="flex items-center gap-1 text-slate-300">
+                          <span>%</span>
+                          <input
+                            type="number"
+                            min={-999}
+                            max={999}
+                            step={1}
+                            value={cur.pct}
+                            onChange={(e) => apply(cur.val, parseInt(e.target.value, 10) || 0)}
+                            className="w-14 rounded bg-slate-900 border border-slate-700 px-1 py-0.5 font-mono text-white focus:outline-none"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => sceneRef.current?.triggerGrowthBarAnim(editSide, editIdx)}
+                          className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-white cursor-pointer"
+                        >
+                          <Play className="w-3 h-3" /> Replay {editSide === 'growth' ? `G${editIdx + 1}` : `L${editIdx + 1}`}
+                        </button>
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
             )}
 
             {asset === 'factory' && (
@@ -492,16 +672,26 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
                   <span className="text-[11px] text-slate-400">Rate</span>
                   <input
                     type="range"
-                    min={0.3}
-                    max={2.4}
+                    min={0.2}
+                    max={4.0}
                     step={0.1}
-                    value={factoryTel.outputRate}
+                    value={Math.min(4, factoryTel.outputRate)}
                     onChange={(e) => sceneRef.current?.setFactoryRate(parseFloat(e.target.value))}
                     className="w-20 studio-slider"
                   />
-                  <span className="text-[11px] tabular-nums w-8 text-sky-300">
-                    {factoryTel.outputRate.toFixed(1)}×
-                  </span>
+                  <input
+                    type="number"
+                    min={0.1}
+                    max={8.0}
+                    step={0.1}
+                    value={factoryTel.outputRate.toFixed(1)}
+                    onChange={(e) => {
+                      const v = Math.max(0.1, Math.min(8.0, parseFloat(e.target.value) || 1));
+                      sceneRef.current?.setFactoryRate(v);
+                    }}
+                    className="w-12 rounded bg-slate-900 border border-slate-700 px-1 py-0.5 text-[11px] tabular-nums text-sky-300 focus:outline-none"
+                  />
+                  <span className="text-[10px] text-sky-300">×</span>
                 </div>
                 <button
                   type="button"
@@ -693,8 +883,9 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-[11px]">
-                  <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-200 border border-pink-500/40">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-200 border border-pink-500/40">
+                    <span className="font-medium">Father</span>
                     <button
                       type="button"
                       onClick={() => sceneRef.current?.setFatherAge(ageTel.fatherAge - 1)}
@@ -703,9 +894,16 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
                     >
                       <Minus className="w-3 h-3" />
                     </button>
-                    <span className="tabular-nums font-medium px-1">
-                      Father {ageTel.fatherAge}
-                    </span>
+                    <input
+                      type="number"
+                      min={4}
+                      max={85}
+                      value={ageTel.fatherAge}
+                      onChange={(e) =>
+                        sceneRef.current?.setFatherAge(parseInt(e.target.value, 10) || 4)
+                      }
+                      className="w-10 text-center rounded bg-slate-950/80 border border-pink-400/40 py-0.5 tabular-nums font-mono text-[11px] text-pink-100 focus:outline-none"
+                    />
                     <button
                       type="button"
                       onClick={() => sceneRef.current?.setFatherAge(ageTel.fatherAge + 1)}
@@ -714,9 +912,20 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
                     >
                       <Plus className="w-3 h-3" />
                     </button>
+                    <input
+                      type="range"
+                      min={4}
+                      max={85}
+                      value={ageTel.fatherAge}
+                      onChange={(e) =>
+                        sceneRef.current?.setFatherAge(parseInt(e.target.value, 10))
+                      }
+                      className="w-16 accent-pink-400 cursor-pointer"
+                    />
                   </div>
 
-                  <div className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-500/40">
+                  <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-500/40">
+                    <span className="font-medium">Son</span>
                     <button
                       type="button"
                       onClick={() => sceneRef.current?.setSonAge(ageTel.sonAge - 1)}
@@ -725,9 +934,16 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
                     >
                       <Minus className="w-3 h-3" />
                     </button>
-                    <span className="tabular-nums font-medium px-1">
-                      Son {ageTel.sonAge}
-                    </span>
+                    <input
+                      type="number"
+                      min={4}
+                      max={85}
+                      value={ageTel.sonAge}
+                      onChange={(e) =>
+                        sceneRef.current?.setSonAge(parseInt(e.target.value, 10) || 4)
+                      }
+                      className="w-10 text-center rounded bg-slate-950/80 border border-blue-400/40 py-0.5 tabular-nums font-mono text-[11px] text-blue-100 focus:outline-none"
+                    />
                     <button
                       type="button"
                       onClick={() => sceneRef.current?.setSonAge(ageTel.sonAge + 1)}
@@ -736,6 +952,16 @@ export function FinancialLabView({ sidebarClosed = false }: { sidebarClosed?: bo
                     >
                       <Plus className="w-3 h-3" />
                     </button>
+                    <input
+                      type="range"
+                      min={4}
+                      max={85}
+                      value={ageTel.sonAge}
+                      onChange={(e) =>
+                        sceneRef.current?.setSonAge(parseInt(e.target.value, 10))
+                      }
+                      className="w-16 accent-sky-400 cursor-pointer"
+                    />
                   </div>
 
                   <span
